@@ -1307,7 +1307,7 @@ document.addEventListener("click",async ev=>{ const t=ev.target.closest("[data-c
   if(t.dataset.pa){ doPrint("pa",t.dataset.pa); return; }
   if(t.dataset.ti){ doPrint("ti",t.dataset.ti); return; }
   if(t.dataset.tiissue){ const v=S.invoices.find(x=>x.id===t.dataset.tiissue); if(!v) return; const no=prompt("رقم الفاتورة الضريبية:",nextTi()); if(!no) return;
-    await upd("invoices/"+v.id,{tiNo:no,tiDate:today(),status:"inv"}); toast("صدرت الفاتورة الضريبية "+no); render(); setTimeout(()=>doPrint("ti",v.id),300); }
+    await upd("invoices/"+v.id,{tiNo:no,tiDate:today(),status:"inv"}); toast("صدرت الفاتورة الضريبية "+no+" – وتقرير توزيع الإنتاج أسفل الصفحة"); splitSel=v.id; render(); setTimeout(()=>{ document.getElementById("split-panel")?.scrollIntoView({behavior:"smooth"}); doPrint("ti",v.id); },300); }
 },true);
 document.addEventListener("input",ev=>{ const t=ev.target; if(t.dataset&&t.dataset.cr!=null&&certRows){ const r=certRows[Number(t.dataset.cr)]; if(r) r[t.dataset.f]=t.dataset.f==="amount"?Number(t.value)||0:t.value; } },true);
 document.addEventListener("change",ev=>{ const t=ev.target; if(t.dataset&&t.dataset.cr!=null&&certRows){ ev.stopImmediatePropagation(); const r=certRows[Number(t.dataset.cr)]; if(r) r[t.dataset.f]=t.dataset.f==="amount"?Number(t.value)||0:t.value; if(t.dataset.f!=="reason") render(); } },true);
@@ -1315,6 +1315,44 @@ document.addEventListener("submit",async ev=>{ if(ev.target.id!=="f-cert") retur
   const deds=(certRows||[]).filter(d=>Number(d.amount)>0).map(d=>({type:d.type,reason:d.reason||"",amount:+Number(d.amount).toFixed(3)}));
   await upd("invoices/"+v.id,{certNo:v_("ct-no"),certDate:v_("ct-date"),certAmount:+(Number(v_("ct-amt"))||0).toFixed(3),deds,status:v.tiNo?v.status:"cert"}); toast("تم حفظ التصديق ✓ – يمكنك الآن إصدار الفاتورة الضريبية"); certSel=""; certRows=null; render(); },true);
 const v_=id=>(document.getElementById(id)?.value||"").trim();
+
+/* ---------- تقرير توزيع الإنتاج على الفاتورة: عمال الشركة مقابل مقاولي الباطن ---------- */
+let splitSel="";
+function prodSplit(from,to){ const am=actMap(), wn=Object.fromEntries(S.workers.map(w=>[w.id,w.name])), sn=Object.fromEntries(S.subs.map(x=>[x.id,x.name]));
+  const P=S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to&&Number(p.qty)); const op=S.opening.filter(o=>!o.billed);
+  const G={}; const add=(k,label,kind,p)=>{ const g=G[k]=G[k]||{label,kind,m2:0,val:0,byAct:{},days:new Set()}; const q=Number(p.qty)||0, v=valOf(p); g.m2+=q; g.val+=v; const an=(am[p.act]||{}).name||p.act; g.byAct[an]=(g.byAct[an]||0)+q; if(p.date) g.days.add(p.date); };
+  P.forEach(p=>{ if(p.subId) add("s_"+p.subId,sn[p.subId]||"مقاول باطن","sub",p); else if(p.fromAtt&&p.wid) add("w_"+p.wid,wn[p.wid]||"عامل","worker",p); else add("direct","إنتاج الشركة (إدخال مباشر بدون اسم عامل)","company",p); });
+  op.forEach(o=>add("open","أعمال سابقة لم تُفوتر","open",o));
+  const rows=Object.values(G).map(g=>({...g,days:g.days.size})); const total=sum(rows,r=>r.val);
+  const comp=rows.filter(r=>r.kind==="worker"||r.kind==="company"), subs=rows.filter(r=>r.kind==="sub");
+  const days=[]; if(from) eachDay(from,to>today()?today():to,d=>days.push(d)); const labCost=sum(days,d=>laborOn(d).cost);
+  const subCost=Object.fromEntries(S.subs.map(x=>[x.id,sum(S.subWork.filter(w=>w.subId===x.id&&(!from||w.date>=from)&&w.date<=to),w=>(Number(w.qty)||0)*(Number(w.rate)||0))]));
+  const actRows=acts().map(a=>{ const c=sum(P.filter(p=>!p.subId&&actKey(p.act)===a.key),p=>p.qty), s_=sum(P.filter(p=>p.subId&&actKey(p.act)===a.key),p=>p.qty); return {a,c,s:s_}; }).filter(r=>r.c||r.s);
+  return {rows,total,comp,subs,compVal:sum(comp,r=>r.val),subVal:sum(subs,r=>r.val),openVal:sum(rows.filter(r=>r.kind==="open"),r=>r.val),labCost,subCost,actRows,sn}; }
+function splitHtml(from,to,title,print){ const X=prodSplit(from,to); const T=X.total||0; const pc=v=>T?n0(v/T*100)+"%":"—";
+  const bar=`<div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin:6px 0 10px;background:#eee">${X.compVal?`<div style="width:${X.compVal/T*100}%;background:#1F5FA8"></div>`:""}${X.subVal?`<div style="width:${X.subVal/T*100}%;background:#B8902F"></div>`:""}${X.openVal?`<div style="width:${X.openVal/T*100}%;background:#999"></div>`:""}</div>`;
+  const tb=(h,r,f)=>`<${print?"table":"div class=\"tbl\"><table"}><thead><tr>${h.map(x=>`<th${/م²|ر\.ع|%|أيام/.test(x)?` class="${print?"n":"num"}"`:""}>${x}</th>`).join("")}</tr></thead><tbody>${r}</tbody>${f?`<tfoot>${f}</tfoot>`:""}</table>${print?"":"</div>"}`;
+  const n=print?"n":"num"; const subM=X.subs.map(r=>{ const id=Object.keys(X.sn).find(k=>X.sn[k]===r.label); const c=X.subCost[id]||0; return {r,c}; });
+  return `${print?"":`<h3>${esc(title)}</h3>`}
+  <div class="kpis"><div class="kpi"><span class="l">إنتاج عمال الشركة</span><span class="v">${omr(X.compVal)}</span><span class="n">${pc(X.compVal)} من الفاتورة</span></div>
+   <div class="kpi"><span class="l">إنتاج مقاولي الباطن</span><span class="v">${omr(X.subVal)}</span><span class="n">${pc(X.subVal)} من الفاتورة</span></div>
+   ${X.openVal?`<div class="kpi"><span class="l">أعمال سابقة</span><span class="v">${omr(X.openVal)}</span><span class="n">${pc(X.openVal)}</span></div>`:""}
+   <div class="kpi"><span class="l">إجمالي قيمة الفاتورة (بدون ضريبة)</span><span class="v">${omr(T)}</span></div></div>
+  ${bar}<p class="muted">■ <span style="color:#1F5FA8">عمال الشركة</span> · ■ <span style="color:#B8902F">مقاولو الباطن</span>${X.openVal?" · ■ أعمال سابقة":""}</p>
+  <h3>الربحية حسب المنفّذ</h3>${tb(["المنفّذ","قيمة الإنتاج بسعر بهوان ر.ع","النسبة %","التكلفة علينا ر.ع","الهامش ر.ع"],
+    `<tr><td>عمال الشركة</td><td class="${n}">${omr(X.compVal)}</td><td class="${n}">${pc(X.compVal)}</td><td class="${n}">${omr(X.labCost)}</td><td class="${n}">${omr(X.compVal-X.labCost)}</td></tr>`+
+    subM.map(({r,c})=>`<tr><td>مقاول باطن: ${esc(r.label)}</td><td class="${n}">${omr(r.val)}</td><td class="${n}">${pc(r.val)}</td><td class="${n}">${omr(c)}</td><td class="${n}">${omr(r.val-c)}</td></tr>`).join(""))}
+  <p class="muted">تكلفة عمال الشركة = يومياتهم المستحقة عن أيام الفترة. تكلفة المقاول = قيمة أعماله المسجّلة بالسعر المتفق معه.</p>
+  <h3>الإنتاج لكل بند</h3>${tb(["البند","عمال الشركة م²","مقاولو الباطن م²","الإجمالي م²","نسبة المقاول %"],X.actRows.map(r=>`<tr><td>${esc(r.a.name)}</td><td class="${n}">${n0(r.c)}</td><td class="${n}">${n0(r.s)}</td><td class="${n}">${n0(r.c+r.s)}</td><td class="${n}">${r.c+r.s?n0(r.s/(r.c+r.s)*100)+"%":"—"}</td></tr>`).join(""))}
+  <h3>التفصيل حسب العامل / المقاول</h3>${tb(["المنفّذ","النوع","أيام إنتاج","م²","القيمة ر.ع","النسبة %"],X.rows.slice().sort((a,b)=>b.val-a.val).map(r=>`<tr><td>${esc(r.label)}</td><td>${({worker:"عامل",company:"الشركة",sub:"مقاول باطن",open:"سابق"})[r.kind]}</td><td class="${n}">${r.days}</td><td class="${n}">${n0(r.m2)}</td><td class="${n}">${omr(r.val)}</td><td class="${n}">${pc(r.val)}</td></tr>`).join(""),`<tr><td colspan="3">الإجمالي</td><td class="${n}">${n0(sum(X.rows,r=>r.m2))}</td><td class="${n}">${omr(T)}</td><td class="${n}">100%</td></tr>`)}`; }
+function splitPrint(id){ const v=id?S.invoices.find(x=>x.id===id):null; const from=v?v.from:invFrom, to=v?v.to:invTo; const ttl="توزيع إنتاج "+(v?v.no:"الفترة الحالية")+(v&&v.tiNo?" / "+v.tiNo:"");
+  return [ttl, `${rptHead("تقرير توزيع الإنتاج – عمال الشركة ومقاولو الباطن", (v?v.no+" · ":"")+(from||"")+" ← "+to+" · داخلي – لا يُرسل لبهوان")}${splitHtml(from,to,ttl,true)}<div class="foot"><span>المحاسب: ............</span><span>المدير: ............</span><span>صاحب الشركة: ............</span></div>`]; }
+function vSplit(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null; const from=v?v.from:invFrom, to=v?v.to:invTo;
+  return `<section class="panel" id="split-panel"${v?' style="border:2px solid #1F5FA8"':""}><div class="row"><h2>توزيع إنتاج ${v?esc(v.no):"الفترة الحالية"} – الشركة مقابل مقاولي الباطن</h2><div class="toolbar"><button class="btn ghost sm" data-print="split" data-arg="${esc(v?v.id:"")}">طباعة التقرير</button>${v?`<button class="btn ghost sm" id="split-x">عرض الفترة الحالية</button>`:""}</div></div>
+   <p class="note">يحسب نصيب كل منفّذ من قيمة الفاتورة بسعر بهوان. إنتاج العامل يأتي من الحضور، وإنتاج المقاول من «المنفّذ» في سجل الإنتاج أو من أعمال المقاول المربوطة ببند.</p>${splitHtml(from,to,"",false)}</section>`; }
+document.addEventListener("click",ev=>{ const t=ev.target.closest("[data-split],#split-x,[data-print=split]"); if(!t) return; ev.stopImmediatePropagation();
+  if(t.dataset.print==="split"){ doPrint("split",t.dataset.arg||""); return; }
+  splitSel=t.id==="split-x"?"":t.dataset.split; render(); if(splitSel) setTimeout(()=>document.getElementById("split-panel")?.scrollIntoView({behavior:"smooth"}),50); },true);
 
 function vDash(){
   const t=today(), y=addDays(t,-1), ws=weekStart(t), m=month(t);
@@ -1524,13 +1562,14 @@ function vSite(){
       <label>المبنى-الطابق-الشقة<input id="p-loc" placeholder="A1-3-302" required></label>
       <label>النشاط<select id="p-act">${acts().map(a=>`<option value="${a.key}">${esc(a.name)}</option>`).join("")}</select></label>
       <label>الكمية (م²)<input type="number" id="p-qty" step="0.1" min="0" inputmode="decimal" required></label>
+      <label>المنفّذ<select id="p-by"><option value="">عمال الشركة</option>${S.subs.map(x=>`<option value="${esc(x.id)}">مقاول باطن: ${esc(x.name)}</option>`).join("")}</select></label>
       <label>ملاحظات<input id="p-notes"></label>
       <button class="btn" type="submit">حفظ الإنتاج</button>
     </form>
   </section>
   <section class="panel">
     <div class="row"><h2>سجل الإنتاج</h2>${printBtn("prod","تقرير الإنتاج")}</div>
-    ${S.progress.some(p=>Number(p.qty))?`<div class="tbl"><table><thead><tr><th>التاريخ</th><th>الموقع</th><th>النشاط</th><th class="num">م²</th><th class="num">القيمة ر.ع</th><th>ملاحظات</th><th>سجّله</th><th></th></tr></thead><tbody>${S.progress.filter(p=>Number(p.qty)).map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.location)}</td><td>${esc(am[p.act]?.name||p.act)}</td><td class="num">${n0(p.qty)}</td><td class="num">${omr(valOf(p))}</td><td>${p.fromAtt?`<span class="pill acc">من الحضور</span> `:""}${esc(p.fromAtt?(p.notes||"").replace("من الحضور: ",""):p.notes)}</td><td>${by(p.by)}</td><td>${p.fromAtt?`<span class="ref">يُعدّل من الحضور</span>`:delBtn("progress",p.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لم يُسجّل إنتاج بعد.</div>`}
+    ${S.progress.some(p=>Number(p.qty))?`<div class="tbl"><table><thead><tr><th>التاريخ</th><th>الموقع</th><th>النشاط</th><th class="num">م²</th><th class="num">القيمة ر.ع</th><th>ملاحظات</th><th>سجّله</th><th></th></tr></thead><tbody>${S.progress.filter(p=>Number(p.qty)).map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.location)}</td><td>${esc(am[p.act]?.name||p.act)}</td><td class="num">${n0(p.qty)}</td><td class="num">${omr(valOf(p))}</td><td>${p.subId?`<span class="pill warn">مقاول باطن: ${esc((S.subs.find(x=>x.id===p.subId)||{}).name||"")}</span> `:""}${p.fromAtt?`<span class="pill acc">من الحضور</span> `:""}${esc(p.fromAtt?(p.notes||"").replace("من الحضور: ",""):p.notes)}</td><td>${by(p.by)}</td><td>${p.fromAtt?`<span class="ref">يُعدّل من الحضور</span>`:delBtn("progress",p.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لم يُسجّل إنتاج بعد.</div>`}
   </section>
   <div class="grid2">
   <section class="panel">
@@ -1777,9 +1816,9 @@ function vBill(){
   </section>
   <section class="panel">
     <h2>الكشوف المقدمة والدفعات</h2>
-    ${S.invoices.length?`<div class="tbl"><table><thead><tr><th>الـ PA</th><th>الفترة</th><th class="num">المقدَّم</th><th class="num">المعتمد</th><th class="num">الخصومات</th><th>الفاتورة الضريبية</th><th class="num">+ ضريبة</th><th>الحالة</th><th class="num">المستلم</th><th>تاريخ الدفع</th><th></th></tr></thead><tbody>${S.invoices.map(i=>`<tr><td>${esc(i.no)}<br><button class="btn ghost sm" data-pa="${esc(i.id)}">طباعة PA</button></td><td>${esc(i.from||"")} ← ${esc(i.to||"")}</td><td class="num">${omr(i.amount)}</td><td class="num">${invCert(i)!=null?`<b>${omr(invCert(i))}</b><br><span class="muted">${esc(i.certNo||"")}</span>`:`<span class="muted">—</span>`}<br><button class="btn ghost sm" data-certopen="${esc(i.id)}">${invCert(i)!=null?"تعديل التصديق":"تسجيل التصديق"}</button></td><td class="num">${invDeds(i).length?`<span class="neg">${omr(sumA(invDeds(i)))}</span><br><span class="muted">${invDeds(i).map(d=>esc(dedName(d.type))).join("، ")}</span>`:"—"}</td><td>${i.tiNo?`<b>${esc(i.tiNo)}</b><br><span class="muted">${esc(i.tiDate||"")}</span><br><button class="btn ghost sm" data-ti="${esc(i.id)}">طباعة</button>`:invCert(i)!=null?`<button class="btn sm" data-tiissue="${esc(i.id)}">إصدار Tax Invoice</button>`:`<span class="muted">بعد التصديق</span>`}</td><td class="num">${omr(invVal(i)*(1+st().vatRate/100))}</td><td><select data-invst="${esc(i.id)}" aria-label="الحالة">${opts(INV_ST,i.status)}</select></td><td class="num"><input type="number" step="0.001" min="0" style="width:105px" data-invpaid="${esc(i.id)}" value="${i.paidAmount||""}" aria-label="المستلم"></td><td><input type="date" data-invdate="${esc(i.id)}" value="${esc(i.paidDate||"")}" aria-label="تاريخ الدفع"></td><td>${delBtn("invoices",i.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا كشوف بعد. أول كشف بعد 15 يوماً من بدء العمل.</div>`}
+    ${S.invoices.length?`<div class="tbl"><table><thead><tr><th>الـ PA</th><th>الفترة</th><th class="num">المقدَّم</th><th class="num">المعتمد</th><th class="num">الخصومات</th><th>الفاتورة الضريبية</th><th class="num">+ ضريبة</th><th>الحالة</th><th class="num">المستلم</th><th>تاريخ الدفع</th><th></th></tr></thead><tbody>${S.invoices.map(i=>`<tr><td>${esc(i.no)}<br><button class="btn ghost sm" data-pa="${esc(i.id)}">طباعة PA</button><br><button class="btn ghost sm" data-split="${esc(i.id)}">توزيع الإنتاج</button></td><td>${esc(i.from||"")} ← ${esc(i.to||"")}</td><td class="num">${omr(i.amount)}</td><td class="num">${invCert(i)!=null?`<b>${omr(invCert(i))}</b><br><span class="muted">${esc(i.certNo||"")}</span>`:`<span class="muted">—</span>`}<br><button class="btn ghost sm" data-certopen="${esc(i.id)}">${invCert(i)!=null?"تعديل التصديق":"تسجيل التصديق"}</button></td><td class="num">${invDeds(i).length?`<span class="neg">${omr(sumA(invDeds(i)))}</span><br><span class="muted">${invDeds(i).map(d=>esc(dedName(d.type))).join("، ")}</span>`:"—"}</td><td>${i.tiNo?`<b>${esc(i.tiNo)}</b><br><span class="muted">${esc(i.tiDate||"")}</span><br><button class="btn ghost sm" data-ti="${esc(i.id)}">طباعة</button>`:invCert(i)!=null?`<button class="btn sm" data-tiissue="${esc(i.id)}">إصدار Tax Invoice</button>`:`<span class="muted">بعد التصديق</span>`}</td><td class="num">${omr(invVal(i)*(1+st().vatRate/100))}</td><td><select data-invst="${esc(i.id)}" aria-label="الحالة">${opts(INV_ST,i.status)}</select></td><td class="num"><input type="number" step="0.001" min="0" style="width:105px" data-invpaid="${esc(i.id)}" value="${i.paidAmount||""}" aria-label="المستلم"></td><td><input type="date" data-invdate="${esc(i.id)}" value="${esc(i.paidDate||"")}" aria-label="تاريخ الدفع"></td><td>${delBtn("invoices",i.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا كشوف بعد. أول كشف بعد 15 يوماً من بدء العمل.</div>`}
   </section>
-  ${vCert()}${vCertStats()}
+  ${vCert()}${vSplit()}${vCertStats()}
   <div class="grid2">
   <section class="panel">
     <h2>بيانات الفاتورة والعقد</h2>
@@ -1838,6 +1877,7 @@ function vSubs(){
       <label>الوصف / الموقع<input id="sw-desc" required></label>
       <label>الكمية<input type="number" id="sw-qty" step="any" min="0" required></label>
       <label>السعر<input type="number" id="sw-rate" step="0.001" min="0" required></label>
+      <label>البند في عقد بهوان<select id="sw-act"><option value="">— لا يُضاف للإنتاج —</option>${acts().map(a=>`<option value="${a.key}">${esc(a.name)}</option>`).join("")}</select></label>
       <button class="btn" type="submit">تسجيل</button>
     </form>
     ${S.subWork.length?`<div class="tbl"><table><thead><tr><th>التاريخ</th><th>المقاول</th><th>الوصف</th><th class="num">القيمة</th><th></th></tr></thead><tbody>${S.subWork.map(w=>`<tr><td>${esc(w.date)}</td><td>${esc(sn[w.subId]||"")}</td><td>${esc(w.desc)} <span class="ref">${n0(w.qty)} × ${omr(w.rate)}</span></td><td class="num">${omr(w.qty*w.rate)}</td><td>${delBtn("subWork",w.id)}</td></tr>`).join("")}</tbody></table></div>`:""}
@@ -2021,6 +2061,7 @@ function words(n){
 function buildPrint(kind, arg){
   const t=today(), m=month(t);
   if(kind==="leavers") return leaversPrint();
+  if(kind==="split") return splitPrint(arg);
   if(kind==="subfood") return subFoodPrint();
   if(kind==="meet"){ const h=(S.advice||[]).find(a=>a.id===arg); if(!h) return null; return [String(h.q||"محضر اجتماع"), `<style>.md h2,.md h3{color:#1F5FA8}</style>${rptHead(String(h.q||"محضر اجتماع فريق الإدارة"), esc(h.date))}<div class="md">${mdHtml(h.a)}</div><div class="foot"><span>اعتماد صاحب الشركة: ............</span></div>`]; }
   if(kind==="exp"){
@@ -2132,13 +2173,13 @@ document.addEventListener("submit", async ev=>{
   if(f.id==="f-wk") ok=await add("workers",{name:v("w-name"),role:v("w-role"),salary:Number(v("w-sal"))||0,extra:Number(v("w-extra"))||0,target:Number(v("w-target"))||0,act:v("w-act"),phone:v("w-phone"),start:v("w-start"),replaces:v("w-rep"),active:true});
   if(f.id==="f-ded") ok=await add("deductions",{date:v("d-date"),wid:v("d-wid"),type:v("d-type"),amount:Number(v("d-amt")),reason:v("d-reason")});
   if(f.id==="f-open") ok=await add("opening",{location:v("o-loc"),act:v("o-act"),qty:Number(v("o-qty")),billed:v("o-billed")==="yes",notes:v("o-notes")});
-  if(f.id==="f-prog") ok=await add("progress",{date:v("p-date"),location:v("p-loc"),act:v("p-act"),qty:Number(v("p-qty")),notes:v("p-notes")});
+  if(f.id==="f-prog") ok=await add("progress",{date:v("p-date"),location:v("p-loc"),act:v("p-act"),qty:Number(v("p-qty")),notes:v("p-notes"),subId:v("p-by")});
   if(f.id==="f-mat") ok=await add("materials",{date:v("m-date"),item:v("m-item"),qty:Number(v("m-qty")),unit:v("m-unit"),dn:v("m-dn")});
   if(f.id==="f-iss") ok=await add("issues",{date:v("i-date"),text:v("i-text"),days:Number(v("i-days"))||0,status:"open"});
   if(f.id==="f-eq") ok=await add("equipment",{name:v("q-name"),code:v("q-code"),own:v("q-own"),exp:v("q-exp"),price:Number(v("q-price"))||0,buyDate:v("q-buy")||today(),life:Number(v("q-life"))||3});
   if(f.id==="f-inv"){ const c=invCalc(invFrom,invTo); if(c.net<=0){ toast("لا توجد قيمة في هذه الفترة"); return; } ok=await add("invoices",{no:v("v-no"),from:invFrom,to:invTo,amount:+c.net.toFixed(3),status:"sub",subDate:today(),paidAmount:0,paidDate:""}); if(ok){ invFrom=""; for(const o of S.opening.filter(o=>!o.billed)) await upd("opening/"+o.id,{billed:true}); } }
   if(f.id==="f-sub") ok=await add("subs",{name:v("s-name"),trade:v("s-trade"),phone:v("s-phone"),terms:v("s-terms"),crew:Number(v("s-crew"))?[{from:v("s-crewfrom")||food().start,n:Number(v("s-crew"))}]:[]});
-  if(f.id==="f-subw") ok=await add("subWork",{subId:v("sw-sub"),date:v("sw-date"),desc:v("sw-desc"),qty:Number(v("sw-qty")),rate:Number(v("sw-rate"))});
+  if(f.id==="f-subw"){ const d={subId:v("sw-sub"),date:v("sw-date"),desc:v("sw-desc"),qty:Number(v("sw-qty")),rate:Number(v("sw-rate")),act:v("sw-act")}; ok=await add("subWork",d); if(ok&&d.act) await add("progress",{date:d.date,location:d.desc,act:d.act,qty:d.qty,notes:"أعمال مقاول باطن",subId:d.subId}); }
   if(f.id==="f-subp") ok=await add("subPay",{subId:v("sp-sub"),date:v("sp-date"),amount:Number(v("sp-amt")),ref:v("sp-ref")});
   if(f.id==="f-bud"){ await saveSettings({budget:[...(st().budget||[]),{name:v("b-name"),monthly:Number(v("b-amt"))||0}]}); ok=true; }
   if(f.id==="f-cf"){ const cur={...CF_DEF,...(st().cf||{})}; const num=(id,dv)=>{ const el=document.getElementById(id); return el&&el.value!==""?Number(el.value):dv; };
