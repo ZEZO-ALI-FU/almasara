@@ -206,7 +206,7 @@ body.not-owner .own{display:none!important}
   <div class="wrap">
     <div class="hrow">
       <div><h1>مصطفى المسارة – يتي بلازا</h1><div class="sub">أسقف جبسية ودهان · عقد BFT/SUBC/33761/26 · 6,500 م²</div></div>
-      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 32</span></div>
+      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 33</span></div>
     </div>
     <nav role="tablist" id="tabs">
       <button class="mgr" role="tab" data-t="dash">الرئيسية</button>
@@ -1357,6 +1357,9 @@ function vSplit(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null; co
    ${!v&&splitMode==="custom"?`<label>من<input type="date" id="split-from" value="${esc(from)}"></label><label>إلى<input type="date" id="split-to" value="${esc(to)}" max="${today()}"></label>`:""}</div>
    <p class="muted">الفترة المعروضة: <b>${esc(from||"")} ← ${esc(to)}</b> (${esc(lbl)})</p>
    <p class="note">يحسب نصيب كل منفّذ من قيمة الفاتورة بسعر بهوان. إنتاج العامل يأتي من الحضور، وإنتاج المقاول من «المنفّذ» في سجل الإنتاج أو من أعمال المقاول المربوطة ببند.</p>${splitHtml(from,to,"",false)}</section>`; }
+document.addEventListener("change",async ev=>{ const t=ev.target; if(!t.dataset||!t.dataset.swact||!t.value) return; ev.stopImmediatePropagation(); const w=S.subWork.find(x=>x.id===t.dataset.swact); if(!w) return; const a=actMap()[t.value];
+  if(!confirm(`إضافة ${n0(w.qty)} م² من أعمال ${(S.subs.find(x=>x.id===w.subId)||{}).name||"المقاول"} إلى بند «${a.name}» في فاتورة بهوان؟\nالقيمة بسعر بهوان: ${omr(w.qty*a.rate)} ر.ع`)){ t.value=""; return; }
+  await upd("subWork/"+w.id,{act:t.value}); await add("progress",{date:w.date,location:w.desc||"",act:t.value,qty:Number(w.qty)||0,notes:"أعمال مقاول باطن",subId:w.subId,swId:w.id}); render(); },true);
 document.addEventListener("change",ev=>{ const t=ev.target; if(t.id==="split-from"||t.id==="split-to"){ ev.stopImmediatePropagation(); if(t.id==="split-from") splitFrom=t.value; else splitTo=t.value; render(); } },true);
 document.addEventListener("click",ev=>{ const t=ev.target.closest("[data-split],#split-x,[data-print=split],[data-splitmode]"); if(!t) return; ev.stopImmediatePropagation();
   if(t.dataset.splitmode){ splitMode=t.dataset.splitmode; splitSel=""; if(splitMode==="custom"&&!splitFrom){ splitFrom=st().projectStart||projStart(); splitTo=today(); } render(); return; }
@@ -1889,7 +1892,7 @@ function vSubs(){
       <label>البند في عقد بهوان<select id="sw-act"><option value="">— لا يُضاف للإنتاج —</option>${acts().map(a=>`<option value="${a.key}">${esc(a.name)}</option>`).join("")}</select></label>
       <button class="btn" type="submit">تسجيل</button>
     </form>
-    ${S.subWork.length?`<div class="tbl"><table><thead><tr><th>التاريخ</th><th>المقاول</th><th>الوصف</th><th class="num">القيمة</th><th></th></tr></thead><tbody>${S.subWork.map(w=>`<tr><td>${esc(w.date)}</td><td>${esc(sn[w.subId]||"")}</td><td>${esc(w.desc)} <span class="ref">${n0(w.qty)} × ${omr(w.rate)}</span></td><td class="num">${omr(w.qty*w.rate)}</td><td>${delBtn("subWork",w.id)}</td></tr>`).join("")}</tbody></table></div>`:""}
+    ${S.subWork.length?`<div class="tbl"><table><thead><tr><th>التاريخ</th><th>المقاول</th><th>الوصف</th><th class="num">المستحق للمقاول</th><th>في فاتورة بهوان</th><th class="num">قيمته بسعر بهوان</th><th></th></tr></thead><tbody>${S.subWork.map(w=>{ const a=w.act?actMap()[w.act]:null; return `<tr><td>${esc(w.date)}</td><td>${esc(sn[w.subId]||"")}</td><td>${esc(w.desc)} <span class="ref">${n0(w.qty)} × ${omr(w.rate)}</span></td><td class="num">${omr(w.qty*w.rate)}</td><td>${a?`<span class="pill good">✓ ${esc(a.name)}</span>`:`<select data-swact="${esc(w.id)}" aria-label="إضافة للفاتورة"><option value="">— أضِف للفاتورة: اختر البند —</option>${acts().map(x=>`<option value="${x.key}">${esc(x.name)} (${omr(x.rate)})</option>`).join("")}</select>`}</td><td class="num">${a?omr(w.qty*a.rate):"—"}</td><td>${delBtn("subWork",w.id)}</td></tr>`; }).join("")}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="num">${omr(sum(S.subWork,w=>w.qty*w.rate))}</td><td></td><td class="num">${omr(sum(S.subWork.filter(w=>w.act),w=>w.qty*((actMap()[w.act]||{}).rate||0)))}</td><td></td></tr></tfoot></table></div><p class="muted">«قيمته بسعر بهوان» هي ما يدخل فاتورتكم لبهوان، و«المستحق للمقاول» ما تدفعونه له؛ الفرق هامشكم.</p>`:""}
   </section>
   <section class="panel">
     <h2>دفعات لمقاول الباطن</h2>
