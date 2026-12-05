@@ -1317,7 +1317,11 @@ document.addEventListener("submit",async ev=>{ if(ev.target.id!=="f-cert") retur
 const v_=id=>(document.getElementById(id)?.value||"").trim();
 
 /* ---------- تقرير توزيع الإنتاج على الفاتورة: عمال الشركة مقابل مقاولي الباطن ---------- */
-let splitSel="";
+let splitSel="", splitMode="project", splitFrom="", splitTo="";
+function splitRange(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null; if(v) return [v.from,v.to,"كشف "+v.no+(v.tiNo?" / "+v.tiNo:"")];
+  if(splitMode==="custom") return [splitFrom||st().projectStart||projStart(), splitTo||today(), "فترة يدوية"];
+  if(splitMode==="invoice") return [invFrom,invTo,"الفترة غير المفوترة"];
+  return [st().projectStart||projStart(), today(), "من بداية المشروع"]; }
 function prodSplit(from,to){ const am=actMap(), wn=Object.fromEntries(S.workers.map(w=>[w.id,w.name])), sn=Object.fromEntries(S.subs.map(x=>[x.id,x.name]));
   const P=S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to&&Number(p.qty)); const op=S.opening.filter(o=>!o.billed);
   const G={}; const add=(k,label,kind,p)=>{ const g=G[k]=G[k]||{label,kind,m2:0,val:0,byAct:{},days:new Set()}; const q=Number(p.qty)||0, v=valOf(p); g.m2+=q; g.val+=v; const an=(am[p.act]||{}).name||p.act; g.byAct[an]=(g.byAct[an]||0)+q; if(p.date) g.days.add(p.date); };
@@ -1345,12 +1349,17 @@ function splitHtml(from,to,title,print){ const X=prodSplit(from,to); const T=X.t
   <p class="muted">تكلفة عمال الشركة = يومياتهم المستحقة عن أيام الفترة. تكلفة المقاول = قيمة أعماله المسجّلة بالسعر المتفق معه.</p>
   <h3>الإنتاج لكل بند</h3>${tb(["البند","عمال الشركة م²","مقاولو الباطن م²","الإجمالي م²","نسبة المقاول %"],X.actRows.map(r=>`<tr><td>${esc(r.a.name)}</td><td class="${n}">${n0(r.c)}</td><td class="${n}">${n0(r.s)}</td><td class="${n}">${n0(r.c+r.s)}</td><td class="${n}">${r.c+r.s?n0(r.s/(r.c+r.s)*100)+"%":"—"}</td></tr>`).join(""))}
   <h3>التفصيل حسب العامل / المقاول</h3>${tb(["المنفّذ","النوع","أيام إنتاج","م²","القيمة ر.ع","النسبة %"],X.rows.slice().sort((a,b)=>b.val-a.val).map(r=>`<tr><td>${esc(r.label)}</td><td>${({worker:"عامل",company:"الشركة",sub:"مقاول باطن",open:"سابق"})[r.kind]}</td><td class="${n}">${r.days}</td><td class="${n}">${n0(r.m2)}</td><td class="${n}">${omr(r.val)}</td><td class="${n}">${pc(r.val)}</td></tr>`).join(""),`<tr><td colspan="3">الإجمالي</td><td class="${n}">${n0(sum(X.rows,r=>r.m2))}</td><td class="${n}">${omr(T)}</td><td class="${n}">100%</td></tr>`)}`; }
-function splitPrint(id){ const v=id?S.invoices.find(x=>x.id===id):null; const from=v?v.from:invFrom, to=v?v.to:invTo; const ttl="توزيع إنتاج "+(v?v.no:"الفترة الحالية")+(v&&v.tiNo?" / "+v.tiNo:"");
+function splitPrint(id){ const v=id?S.invoices.find(x=>x.id===id):null; const R=splitRange(); const from=v?v.from:R[0], to=v?v.to:R[1]; const ttl="توزيع إنتاج "+(v?v.no+(v.tiNo?" / "+v.tiNo:""):R[2]+" "+from+" ← "+to);
   return [ttl, `${rptHead("تقرير توزيع الإنتاج – عمال الشركة ومقاولو الباطن", (v?v.no+" · ":"")+(from||"")+" ← "+to+" · داخلي – لا يُرسل لبهوان")}${splitHtml(from,to,ttl,true)}<div class="foot"><span>المحاسب: ............</span><span>المدير: ............</span><span>صاحب الشركة: ............</span></div>`]; }
-function vSplit(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null; const from=v?v.from:invFrom, to=v?v.to:invTo;
-  return `<section class="panel" id="split-panel"${v?' style="border:2px solid #1F5FA8"':""}><div class="row"><h2>توزيع إنتاج ${v?esc(v.no):"الفترة الحالية"} – الشركة مقابل مقاولي الباطن</h2><div class="toolbar"><button class="btn ghost sm" data-print="split" data-arg="${esc(v?v.id:"")}">طباعة التقرير</button>${v?`<button class="btn ghost sm" id="split-x">عرض الفترة الحالية</button>`:""}</div></div>
+function vSplit(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null; const [from,to,lbl]=splitRange(); const b=(m,t)=>`<button class="btn sm ${!v&&splitMode===m?"":"ghost"}" data-splitmode="${m}">${t}</button>`;
+  return `<section class="panel" id="split-panel"${v?' style="border:2px solid #1F5FA8"':""}><div class="row"><h2>توزيع الإنتاج – الشركة مقابل مقاولي الباطن</h2><div class="toolbar"><button class="btn ghost sm" data-print="split" data-arg="${esc(v?v.id:"")}">طباعة التقرير</button></div></div>
+   <div class="toolbar" style="flex-wrap:wrap;margin-bottom:8px">${b("project","من بداية المشروع")}${b("invoice","الفترة غير المفوترة")}${b("custom","فترة يدوية")}${v?`<span class="pill acc">${esc(lbl)}</span>`:""}
+   ${!v&&splitMode==="custom"?`<label>من<input type="date" id="split-from" value="${esc(from)}"></label><label>إلى<input type="date" id="split-to" value="${esc(to)}" max="${today()}"></label>`:""}</div>
+   <p class="muted">الفترة المعروضة: <b>${esc(from||"")} ← ${esc(to)}</b> (${esc(lbl)})</p>
    <p class="note">يحسب نصيب كل منفّذ من قيمة الفاتورة بسعر بهوان. إنتاج العامل يأتي من الحضور، وإنتاج المقاول من «المنفّذ» في سجل الإنتاج أو من أعمال المقاول المربوطة ببند.</p>${splitHtml(from,to,"",false)}</section>`; }
-document.addEventListener("click",ev=>{ const t=ev.target.closest("[data-split],#split-x,[data-print=split]"); if(!t) return; ev.stopImmediatePropagation();
+document.addEventListener("change",ev=>{ const t=ev.target; if(t.id==="split-from"||t.id==="split-to"){ ev.stopImmediatePropagation(); if(t.id==="split-from") splitFrom=t.value; else splitTo=t.value; render(); } },true);
+document.addEventListener("click",ev=>{ const t=ev.target.closest("[data-split],#split-x,[data-print=split],[data-splitmode]"); if(!t) return; ev.stopImmediatePropagation();
+  if(t.dataset.splitmode){ splitMode=t.dataset.splitmode; splitSel=""; if(splitMode==="custom"&&!splitFrom){ splitFrom=st().projectStart||projStart(); splitTo=today(); } render(); return; }
   if(t.dataset.print==="split"){ doPrint("split",t.dataset.arg||""); return; }
   splitSel=t.id==="split-x"?"":t.dataset.split; render(); if(splitSel) setTimeout(()=>document.getElementById("split-panel")?.scrollIntoView({behavior:"smooth"}),50); },true);
 
