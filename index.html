@@ -348,6 +348,7 @@ function spentTotal(){ return expensesTotal()+salariesPaidTotal()+subPaidTotal()
 function monthlyBudget(){ return sum(activeWorkers(),w=>w.salary+w.extra) + sum(st().budget||[],b=>b.monthly) + (food().on?activeWorkers().length*(Number(food().rate)||0)*30:0); }
 function received(){ return sum(S.invoices,i=>i.paidAmount); }
 function invoicedNet(){ return sum(S.invoices,i=>i.amount); }
+function certifiedGross(){ return sum(S.invoices,i=>invVal(i)*(1+st().vatRate/100)); }
 function forecast(){
   const t=today(), from=addDays(t,-13); const recent=S.progress.filter(p=>p.date>=from&&p.date<=t);
   const days=new Set(recent.map(p=>p.date)).size; const avg = days? sum(recent,valOf)/days : 0;
@@ -647,7 +648,7 @@ function auditRun(){
   const pd=Number(st().payDays)||30; const late=S.invoices.filter(i=>i.status!=="paid"&&i.to&&addDays(i.to,pd+7)<t);
   C("A4","A","high","تحصيل الفواتير في موعدها","لا توجد فاتورة غير مدفوعة تجاوزت "+pd+" يوماً + 7 أيام للاعتماد",!late.length,late.map(i=>`فاتورة ${i.no||"؟"} (${i.from||""}←${i.to}) بقيمة ${omr(i.amount)} – متأخرة ${Math.round((new Date(t)-new Date(addDays(i.to,pd+7)))/864e5)} يوم`),
     "تابع التحصيل كتابياً مع بهوان وارفق شهادة الاعتماد؛ سجّل تاريخ ومبلغ الاستلام فور الدفع.","العقد – مدة السداد");
-  const short=S.invoices.filter(i=>i.status==="paid"&&Number(i.paidAmount)>0&&Number(i.paidAmount)<i.amount*(1+st().vatRate/100)-1);
+  const short=S.invoices.filter(i=>i.status==="paid"&&Number(i.paidAmount)>0&&Number(i.paidAmount)<invVal(i)*(1+st().vatRate/100)-1);
   C("A5","A","med","المبالغ المستلمة مطابقة لقيمة الفواتير","المستلم = القيمة + الضريبة، أو الفرق مبرر (خصم وجبات، استقطاع…)",!short.length,short.map(i=>`فاتورة ${i.no}: مستحق ${omr(i.amount*(1+st().vatRate/100))} – مستلم ${omr(i.paidAmount)} – فرق ${omr(i.amount*(1+st().vatRate/100)-i.paidAmount)}`),
     "اطلب من بهوان كشف الخصومات لكل دفعة وطابقه مع خصم الوجبات وأي استقطاعات أخرى.","");
   const f=forecast(); const tf=st().targetFinish; let lateDays=0; if(tf&&f.finish) lateDays=Math.round((new Date(f.finish)-new Date(tf))/864e5);
@@ -936,21 +937,21 @@ const LH_CSS=`<style>@page{size:A4;margin:11mm 13mm 12mm}
 .inv{padding-bottom:14pt}
 .inv{font-family:"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;font-size:9.6pt;line-height:1.45}
 .inv .lh{display:flex;align-items:center;justify-content:space-between;gap:12pt;padding-bottom:7pt;border-bottom:2.4pt solid #B8902F;margin-bottom:1.5pt}
-.inv .lh img{height:66pt;width:auto}
+.inv .lh img{height:58pt;width:auto}
 .inv .lh .co{text-align:right}.inv .lh .co b{display:block;font-size:13pt;letter-spacing:.3pt;color:#111}.inv .lh .co span{display:block;color:#6b6b6b;font-size:8.2pt}
 .inv .rule2{border-top:.7pt solid #111;margin-bottom:12pt}
-.inv .ttlrow{display:flex;justify-content:space-between;align-items:flex-end;margin:4pt 0 12pt}
+.inv .ttlrow{display:flex;justify-content:space-between;align-items:flex-end;margin:2pt 0 9pt}
 .inv .ttl{white-space:nowrap;font-size:19pt;font-weight:700;letter-spacing:3pt;color:#111}.inv .ttl small{display:block;font-size:8pt;letter-spacing:1.5pt;color:#B8902F;font-weight:600}
 .inv .meta{border-collapse:collapse;font-size:9pt;width:auto;margin:0}.inv .meta td{padding:2.5pt 7pt;border:.6pt solid #E3D6B0}.inv .meta td:first-child{background:#F8F3E6;color:#6b5a2a;font-weight:600}
-.inv .cols{display:flex;gap:14pt;margin-bottom:11pt}.inv .cols>div{flex:1;border:.6pt solid #E3D6B0;border-top:2pt solid #B8902F;padding:6pt 9pt;border-radius:2pt}
+.inv .cols{display:flex;gap:14pt;margin-bottom:8pt}.inv .cols>div{flex:1;border:.6pt solid #E3D6B0;border-top:2pt solid #B8902F;padding:6pt 9pt;border-radius:2pt}
 .inv .lbl{font-size:7.6pt;letter-spacing:1.2pt;color:#B8902F;font-weight:700;text-transform:uppercase;margin-bottom:2pt}
-.inv table.kv{width:100%;border-collapse:collapse;margin:0 0 10pt}.inv table.kv td{border:.6pt solid #E3D6B0;padding:4pt 8pt}.inv table.kv td:first-child{width:30%;background:#F8F3E6;color:#5a4a1f;font-weight:600}
-.inv .sum{margin-left:auto;width:56%;border-collapse:collapse;margin-bottom:6pt}.inv .sum td{padding:4pt 9pt;border-bottom:.6pt solid #E3D6B0}.inv .sum td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.inv table.kv{width:100%;border-collapse:collapse;margin:0 0 8pt}.inv table.kv td{border:.6pt solid #E3D6B0;padding:3pt 8pt}.inv table.kv td:first-child{width:30%;background:#F8F3E6;color:#5a4a1f;font-weight:600}
+.inv .sum{margin-left:auto;width:64%;border-collapse:collapse;margin-bottom:4pt}.inv .sum td{padding:3pt 9pt;border-bottom:.6pt solid #E3D6B0}.inv .sum td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .inv .sum tr.tot td{background:#111;color:#fff;font-weight:700;font-size:10.5pt;border:0}.inv .sum tr.tot td:last-child{color:#E8C66A}
-.inv .words{font-size:8.6pt;color:#555;text-align:right;margin:0 0 10pt;font-style:italic}
-.inv p{margin:0 0 7pt}
-.inv .sig{display:flex;justify-content:space-between;margin-top:26pt;gap:20pt}.inv .sig div{flex:1;border-top:.7pt solid #111;padding-top:3pt;font-size:8.6pt;color:#444;text-align:center}
-.inv .stamp{border:.7pt dashed #B8902F!important;height:52pt;border-top:.7pt dashed #B8902F!important;display:flex;align-items:flex-end;justify-content:center;color:#B8902F}
+.inv .words{font-size:8.6pt;color:#555;text-align:right;margin:0 0 8pt;font-style:italic}
+.inv p{margin:0 0 5pt}
+.inv .sig{display:flex;justify-content:space-between;margin-top:18pt;gap:20pt}.inv .sig div{flex:1;border-top:.7pt solid #111;padding-top:3pt;font-size:8.6pt;color:#444;text-align:center}
+.inv .stamp{border:.7pt dashed #B8902F!important;height:44pt;border-top:.7pt dashed #B8902F!important;display:flex;align-items:flex-end;justify-content:center;color:#B8902F}
 .inv table.wd{width:100%;border-collapse:collapse;font-size:8.6pt;margin-bottom:9pt}.inv table.wd th{background:#111;color:#fff;font-weight:600;padding:5pt 5pt;text-align:left;border:0}.inv table.wd th.n,.inv table.wd td.n{text-align:right;font-variant-numeric:tabular-nums}
 .inv table.wd td{padding:4pt 5pt;border-bottom:.6pt solid #E9E1CB}.inv table.wd tbody tr:nth-child(even) td{background:#FBF8F0}.inv table.wd tfoot td{padding:4pt 5pt;font-weight:700;border-top:1pt solid #B8902F}.inv table.wd tfoot tr:last-child td{background:#111;color:#fff}.inv table.wd tfoot tr:last-child td.n{color:#E8C66A}
 .inv .foot{position:fixed;left:0;right:0;bottom:0;background:#fff;text-align:center;font-size:7.6pt;color:#777;border-top:1pt solid #B8902F;padding-top:3pt;display:block}
@@ -1246,6 +1247,74 @@ document.addEventListener("submit",async ev=>{ if(ev.target.id!=="f-sfmove") ret
   const crew=[...(Array.isArray(s.crew)?s.crew:[]).filter(x=>x.from!==d),{from:d,n:tot}].sort((a,b)=>a.from.localeCompare(b.from)); await upd("subs/"+s.id,{crew}); toast(`أصبح في الكامب ${tot} عامل من ${d}`); render(); },true);
 document.addEventListener("click",async ev=>{ const t=ev.target.closest("[data-sfdel]"); if(!t) return; ev.stopImmediatePropagation(); const s=S.subs.find(x=>x.id===sfSel); if(!s||!confirm("حذف حركة "+t.dataset.sfdel+"؟")) return;
   await upd("subs/"+s.id,{crew:(s.crew||[]).filter(x=>x.from!==t.dataset.sfdel)}); render(); },true);
+
+/* ---------- Payment Application → Certification → Tax Invoice ---------- */
+const DED_T=[["qty","تخفيض كميات / بنود غير معتمدة","Quantity / items not certified"],["retention","محتجزات (Retention)","Retention"],["advance","استرداد دفعة مقدمة","Advance payment recovery"],["food","وجبات / سكن بهوان","Food / accommodation recovery"],["backcharge","Back-charges / غرامات","Back-charges / penalties"],["other","أخرى","Other"]];
+const dedName=(k,en)=>{ const d=DED_T.find(x=>x[0]===k)||["","أخرى","Other"]; return en?d[2]:d[1]; };
+const invDeds=v=>Array.isArray(v&&v.deds)?v.deds:[];
+const invCert=v=>v&&v.certAmount!=null&&v.certAmount!==""?Number(v.certAmount)||0:null;
+const invVal=v=>{ const c=invCert(v); return c==null?(Number(v.amount)||0):c; };
+const fmtD=d=>d?String(d).split("-").reverse().join("."):"—";
+function nextTi(){ const n=S.invoices.filter(x=>x.tiNo).length+1; return `MAS/TI-${String(n).padStart(3,"0")}/YP/${today().slice(0,4)}`; }
+function billDoc(mode,o){ const co=st().company, cl=st().client, pj=st().project, vr=st().vatRate, c=o.c, dt=fmtD(o.date);
+  const per=o.from?`${fmtD(o.from)} – ${fmtD(o.to)}`:`up to ${fmtD(o.to)}`; const ti=mode==="ti", v=o.v||{};
+  const net=ti?invCert(v):c.net, vat=net*vr/100, gross=net+vat; const deds=invDeds(v);
+  const meta=ti?`<tr><td>Tax Invoice No.</td><td><b>${esc(o.ref)}</b></td></tr><tr><td>Invoice Date</td><td>${dt}</td></tr><tr><td>Payment Application</td><td>${esc(v.no||"")}</td></tr><tr><td>Certificate (IPC)</td><td>${esc(v.certNo||"—")}${v.certDate?" · "+fmtD(v.certDate):""}</td></tr><tr><td>Period</td><td>${per}</td></tr>`
+    :`<tr><td>Application No.</td><td><b>${esc(o.ref)}</b></td></tr><tr><td>Date</td><td>${dt}</td></tr><tr><td>Period</td><td>${per}</td></tr>`;
+  const sum=ti?`<table class="sum"><tbody><tr><td>Work value as submitted (${esc(v.no||"")})</td><td>OMR ${omr(v.amount)}</td></tr>${deds.filter(d=>d.type==="qty").map(d=>`<tr><td>Less: ${esc(dedName(d.type,1))}${d.reason?" – "+esc(d.reason):""}</td><td>(${omr(d.amount)})</td></tr>`).join("")}<tr><td><b>Certified amount (Excl. VAT)</b></td><td><b>OMR ${omr(net)}</b></td></tr><tr><td>VAT ${vr}%</td><td>OMR ${omr(vat)}</td></tr><tr class="tot"><td>Total Tax Invoice Amount</td><td>OMR ${omr(gross)}</td></tr></tbody></table>`
+    :`<table class="sum"><tbody><tr><td>Amount Claimed (Excl. VAT)</td><td>OMR ${omr(net)}</td></tr><tr><td>VAT ${vr}% (for information)</td><td>OMR ${omr(vat)}</td></tr><tr class="tot"><td>Total Amount Claimed</td><td>OMR ${omr(gross)}</td></tr></tbody></table>`;
+  const payDeds=deds.filter(d=>d.type!=="qty");
+  const letter=ti?`<p>Dear Sir,</p><p>Further to your certification <b>${esc(v.certNo||"")}</b>${v.certDate?" dated "+fmtD(v.certDate):""} of our Payment Application <b>${esc(v.no||"")}</b>, please find herewith our Tax Invoice <b>${esc(o.ref)}</b> for the certified amount of <b>OMR ${omr(gross)}</b> (including VAT).</p>${payDeds.length?`<table class="kv"><tbody>${payDeds.map(d=>`<tr><td>${esc(dedName(d.type,1))}</td><td>OMR ${omr(d.amount)}${d.reason?" – "+esc(d.reason):""}</td></tr>`).join("")}<tr><td>Net payable after deductions</td><td><b>OMR ${omr(gross-sumA(payDeds))}</b></td></tr></tbody></table>`:""}<p>We kindly request your prompt action to release the payment at the earliest to the bank account stated below.</p>`
+    :`<p>Dear Sir,</p><p>With reference to the aforementioned project, please find attached our Payment Application <b>${esc(o.ref)}</b> dated ${dt} against the progressive work at site, for the amount of <b>OMR ${omr(net)}</b> (excluding VAT), for your kind review and certification.</p><p>Upon receipt of your certificate, our Tax Invoice will be issued for the certified amount.</p>`;
+  const body=`${LH_CSS}<div class="ltr inv">${letterHead(co)}${letterFoot(co)}
+    <div class="ttlrow"><div class="ttl"><small>${ti?"AGAINST CERTIFIED PAYMENT APPLICATION":"INTERIM PAYMENT"}</small>${ti?"TAX INVOICE":"PAYMENT APPLICATION"}</div><table class="meta"><tbody>${meta}</tbody></table></div>
+    <div class="cols"><div><div class="lbl">${ti?"Bill To":"Submitted To"}</div><b>${esc(cl.name)}</b><br>${esc(cl.attn)}<br>${esc(cl.po)}, ${esc(cl.pc)}<br>${esc(cl.country)}</div>
+      <div><div class="lbl">Project</div><b>${esc(pj.title)}</b><br>Main Contractor: ${esc(pj.main)}<br>Client: ${esc(pj.employer)}</div></div>
+    <table class="kv"><tbody><tr><td>Scope of Work</td><td>${esc(pj.scope)}</td></tr><tr><td>Sub-Contract Ref.</td><td>${esc(pj.contractRef)}</td></tr>${ti?"":`<tr><td>Sub-Contract Value</td><td>OMR ${omr(st().contractValue)}</td></tr>`}${ti&&co.vatin?`<tr><td>Supplier VATIN</td><td>${esc(co.vatin)}</td></tr>`:""}</tbody></table>
+    ${sum}<p class="words">${words(ti?gross:net)}</p>${letter}
+    ${co.bank&&ti?`<table class="kv"><tbody><tr><td>Bank Details</td><td>${esc(co.bank)}</td></tr></tbody></table>`:""}
+    <p>Yours faithfully,<br><b>For ${esc(co.name)}</b></p>
+    <div class="sig"><div>Authorised Signatory</div><div class="stamp">Company Stamp</div><div>Received by (Name / Sign / Date)</div></div>
+    <div class="pb"></div>${letterHead(co)}
+    <div class="ttlrow"><div class="ttl" style="font-size:15pt"><small>${esc(ti?v.no:o.ref)} · ${per}</small>WORK DETAILS</div><table class="meta"><tbody><tr><td>Sub-Contract</td><td>${esc(pj.contractRef)}</td></tr><tr><td>Contract Qty</td><td>${n0(st().qty)} m²</td></tr></tbody></table></div>
+    <table class="wd"><thead><tr><th>#</th><th>Description</th><th>Unit</th><th class="n">Contract Qty</th><th class="n">Rate</th><th class="n">Previous Qty</th><th class="n">This Period</th><th class="n">Cumulative</th><th class="n">Amount (OMR)</th></tr></thead>
+    <tbody>${c.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.a.en||l.a.name)}</td><td>m²</td><td class="n">${n0(st().qty)}</td><td class="n">${omr(l.a.rate)}</td><td class="n">${n0(l.prevQ)}</td><td class="n">${n0(l.curQ)}</td><td class="n">${n0(l.prevQ+l.curQ)}</td><td class="n">${omr(l.curQ*l.a.rate)}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td colspan="8">Total ${ti?"Submitted":"Claimed"} This Period (Excl. VAT)</td><td class="n">${omr(c.net)}</td></tr>${ti?`<tr><td colspan="8">Certified (Excl. VAT)</td><td class="n">${omr(net)}</td></tr>`:""}<tr><td colspan="8">VAT ${vr}%</td><td class="n">${omr(vat)}</td></tr><tr><td colspan="8">Total ${ti?"Invoiced":"Claimed"} Including VAT</td><td class="n">${omr(gross)}</td></tr></tfoot></table>
+    <table class="kv"><tbody><tr><td>Cumulative value to date</td><td>OMR ${omr(c.cumVal)}</td></tr><tr><td>Previously certified</td><td>OMR ${omr(sumA(S.invoices.filter(x=>x.to&&o.from&&x.to<o.from&&invCert(x)!=null),invCert))}</td></tr></tbody></table></div>`;
+  return [(ti?"Tax Invoice ":"Payment Application ")+o.ref, body, "ltr"]; }
+function sumA(a,f){ return a.reduce((t,x)=>t+(Number(f?f(x):x.amount)||0),0); }
+let certSel="", certRows=null;
+function vCert(){ const v=S.invoices.find(x=>x.id===certSel); if(!v) return ""; if(!certRows) certRows=invDeds(v).length?invDeds(v).map(d=>({...d})):[];
+  const dsum=sumA(certRows), sug=Math.max(0,(Number(v.amount)||0)-sumA(certRows.filter(d=>d.type==="qty")));
+  return `<section class="panel" id="cert-panel" style="border:2px solid #B8902F"><div class="row"><h2>تسجيل تصديق بهوان – ${esc(v.no)}</h2><button class="btn ghost sm" id="cert-x" type="button">إغلاق ✕</button></div>
+    <p class="note">المقدَّم: <b>${omr(v.amount)}</b> ر.ع بدون ضريبة (${esc(v.from||"")} ← ${esc(v.to||"")}). سجّل كل خصم كما في شهادة بهوان. «تخفيض كميات» يُنقص قيمة العمل المعتمد، وباقي الخصومات تُخصم من الدفعة وتظهر في الفاتورة للعلم.</p>
+    <form class="entry" id="f-cert"><label>رقم شهادة الدفع (IPC)<input id="ct-no" value="${esc(v.certNo||"")}" required></label><label>تاريخ التصديق<input type="date" id="ct-date" value="${esc(v.certDate||today())}" required></label>
+    <div style="grid-column:1/-1"><div class="tbl"><table><thead><tr><th>نوع الخصم</th><th>السبب / التفاصيل</th><th class="num">المبلغ ر.ع</th><th></th></tr></thead><tbody>${certRows.map((d,i)=>`<tr><td><select data-cr="${i}" data-f="type">${DED_T.map(x=>`<option value="${x[0]}" ${x[0]===d.type?"selected":""}>${x[1]}</option>`).join("")}</select></td><td><input data-cr="${i}" data-f="reason" value="${esc(d.reason||"")}" placeholder="مثال: 120 م² بالطابق 3 غير مكتملة"></td><td class="num"><input type="number" step="0.001" min="0" style="width:110px" data-cr="${i}" data-f="amount" value="${d.amount||""}"></td><td><button class="del" type="button" data-crdel="${i}">حذف</button></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="2">إجمالي الخصومات</td><td class="num">${omr(dsum)}</td><td></td></tr></tfoot></table></div>
+    <button class="btn ghost sm" type="button" id="cr-add">+ إضافة خصم</button></div>
+    <label>المبلغ المعتمد بدون ضريبة (كما في الشهادة)<input type="number" step="0.001" min="0" id="ct-amt" value="${v.certAmount!=null&&v.certAmount!==""?v.certAmount:sug.toFixed(3)}" required></label>
+    <button class="btn" type="submit">حفظ التصديق</button></form>
+    <p class="muted">المقترح تلقائياً = المقدَّم − تخفيض الكميات = ${omr(sug)} ر.ع. عدّله إن اختلف عن الشهادة.</p></section>`; }
+function vCertStats(){ const L=S.invoices.filter(v=>invCert(v)!=null); if(!L.length) return "";
+  const sub=sumA(L), cert=sumA(L,invCert), byT={}; L.forEach(v=>invDeds(v).forEach(d=>{ byT[d.type]=(byT[d.type]||0)+(Number(d.amount)||0); }));
+  const tot=Object.values(byT).reduce((a,b)=>a+b,0);
+  return `<section class="panel"><h2>متابعة التصديق والخصومات</h2><div class="kpis"><div class="kpi"><span class="l">المقدَّم (للكشوف المعتمدة)</span><span class="v">${omr(sub)}</span></div><div class="kpi"><span class="l">المعتمد</span><span class="v pos">${omr(cert)}</span><span class="n">نسبة القبول ${sub?n0(cert/sub*100):0}%</span></div><div class="kpi"><span class="l">إجمالي الخصومات</span><span class="v neg">${omr(tot)}</span></div></div>
+    ${tot?`<div class="bars">${Object.entries(byT).sort((a,b)=>b[1]-a[1]).map(([k,x])=>`<div class="bar"><span>${esc(dedName(k))}</span><div class="track"><div class="fill" style="width:${(x/tot*100).toFixed(1)}%"></div></div><b>${omr(x)}</b></div>`).join("")}</div>`:""}</section>`; }
+document.addEventListener("click",async ev=>{ const t=ev.target.closest("[data-certopen],#cert-x,#cr-add,[data-crdel],[data-tiissue],[data-pa],[data-ti]"); if(!t) return; ev.stopImmediatePropagation();
+  if(t.dataset.certopen){ certSel=t.dataset.certopen; certRows=null; render(); setTimeout(()=>document.getElementById("cert-panel")?.scrollIntoView({behavior:"smooth"}),50); return; }
+  if(t.id==="cert-x"){ certSel=""; certRows=null; render(); return; }
+  if(t.id==="cr-add"){ certRows.push({type:"qty",reason:"",amount:0}); render(); return; }
+  if(t.dataset.crdel){ certRows.splice(Number(t.dataset.crdel),1); render(); return; }
+  if(t.dataset.pa){ doPrint("pa",t.dataset.pa); return; }
+  if(t.dataset.ti){ doPrint("ti",t.dataset.ti); return; }
+  if(t.dataset.tiissue){ const v=S.invoices.find(x=>x.id===t.dataset.tiissue); if(!v) return; const no=prompt("رقم الفاتورة الضريبية:",nextTi()); if(!no) return;
+    await upd("invoices/"+v.id,{tiNo:no,tiDate:today(),status:"inv"}); toast("صدرت الفاتورة الضريبية "+no); render(); setTimeout(()=>doPrint("ti",v.id),300); }
+},true);
+document.addEventListener("input",ev=>{ const t=ev.target; if(t.dataset&&t.dataset.cr!=null&&certRows){ const r=certRows[Number(t.dataset.cr)]; if(r) r[t.dataset.f]=t.dataset.f==="amount"?Number(t.value)||0:t.value; } },true);
+document.addEventListener("change",ev=>{ const t=ev.target; if(t.dataset&&t.dataset.cr!=null&&certRows){ ev.stopImmediatePropagation(); const r=certRows[Number(t.dataset.cr)]; if(r) r[t.dataset.f]=t.dataset.f==="amount"?Number(t.value)||0:t.value; if(t.dataset.f!=="reason") render(); } },true);
+document.addEventListener("submit",async ev=>{ if(ev.target.id!=="f-cert") return; ev.preventDefault(); ev.stopImmediatePropagation(); const v=S.invoices.find(x=>x.id===certSel); if(!v) return;
+  const deds=(certRows||[]).filter(d=>Number(d.amount)>0).map(d=>({type:d.type,reason:d.reason||"",amount:+Number(d.amount).toFixed(3)}));
+  await upd("invoices/"+v.id,{certNo:v_("ct-no"),certDate:v_("ct-date"),certAmount:+(Number(v_("ct-amt"))||0).toFixed(3),deds,status:v.tiNo?v.status:"cert"}); toast("تم حفظ التصديق ✓ – يمكنك الآن إصدار الفاتورة الضريبية"); certSel=""; certRows=null; render(); },true);
+const v_=id=>(document.getElementById(id)?.value||"").trim();
 
 function vDash(){
   const t=today(), y=addDays(t,-1), ws=weekStart(t), m=month(t);
@@ -1697,19 +1766,20 @@ function vBill(){
     <div class="kpi"><span class="l">قيمة الأعمال غير المفوترة حتى اليوم</span><span class="v">${omr(unbilled)}</span><span class="n">+ ضريبة ${omr(unbilled*1.05)}</span></div>
     <div class="kpi"><span class="l">إجمالي المفوتر</span><span class="v">${omr(invoicedNet())}</span></div>
     <div class="kpi"><span class="l">المحصّل من بهوان</span><span class="v pos">${omr(received())}</span></div>
-    <div class="kpi"><span class="l">مستحق غير محصّل</span><span class="v neg">${omr(sum(S.invoices,i=>i.amount*(1+st().vatRate/100))-received())}</span><span class="n">شامل الضريبة</span></div>
+    <div class="kpi"><span class="l">مستحق غير محصّل</span><span class="v neg">${omr(certifiedGross()-received())}</span><span class="n">شامل الضريبة · بالمعتمد إن وُجد</span></div>
   </section>
   <section class="panel">
     <div class="row"><h2>الفاتورة – تُحسب يومياً بالريال</h2><div class="toolbar"><label>من تاريخ<input type="date" id="inv-from" value="${invFrom}"></label><label>إلى<input type="date" id="inv-to" value="${invTo}"></label></div></div>
     <div class="tbl"><table><thead><tr><th>البند</th><th class="num">ر.ع/م²</th><th class="num">سابق م²</th><th class="num">هذه الفترة م²</th><th class="num">تراكمي م²</th><th class="num">قيمة الفترة</th></tr></thead><tbody>${c.lines.map(l=>`<tr><td>${esc(l.a.name)}</td><td class="num">${omr(l.a.rate)}</td><td class="num">${n0(l.prevQ)}</td><td class="num">${n0(l.curQ)}</td><td class="num">${n0(l.cumQ)}</td><td class="num">${omr(l.curQ*l.a.rate)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="5">الإجمالي بدون ضريبة</td><td class="num">${omr(c.net)}</td></tr><tr><td colspan="5">ضريبة القيمة المضافة ${st().vatRate}%</td><td class="num">${omr(c.vat)}</td></tr><tr><td colspan="5">الإجمالي شامل الضريبة</td><td class="num">${omr(c.gross)}</td></tr></tfoot></table></div>
-    <form class="entry" id="f-inv"><label>رقم الكشف<input id="v-no" value="${esc(nextRef())}" required></label><button class="btn ghost" type="button" data-print="invoice">طباعة الفاتورة / PDF</button><button class="btn" type="submit">حفظ ككشف مقدّم</button></form>
-    <p class="note">الفاتورة بنفس شكل خطاب تقديم الكشوف المعتاد: صفحة خطاب + صفحة تفاصيل الأعمال.${S.opening.some(o=>!o.billed)?` تشمل أعمالاً سابقة لم تُفوتر بقيمة ${omr(sum(S.opening.filter(o=>!o.billed),valOf))} ر.ع.`:""}</p>
+    <form class="entry" id="f-inv"><label>رقم الكشف<input id="v-no" value="${esc(nextRef())}" required></label><button class="btn ghost" type="button" data-print="invoice">طباعة Payment Application / PDF</button><button class="btn" type="submit">حفظ ككشف مقدّم</button></form>
+    <p class="note">الخطوات: ① اطبع الـ Payment Application وقدّمه لبهوان واحفظه ككشف مقدّم ② عند وصول شهادة بهوان اضغط «تسجيل التصديق» وأدخل الخصومات والمبلغ المعتمد ③ اضغط «إصدار Tax Invoice» فتصدر الفاتورة الضريبية بالمبلغ المعتمد فقط.${S.opening.some(o=>!o.billed)?` تشمل أعمالاً سابقة لم تُفوتر بقيمة ${omr(sum(S.opening.filter(o=>!o.billed),valOf))} ر.ع.`:""}</p>
   </section>
   <section class="panel">
     <h2>الكشوف المقدمة والدفعات</h2>
-    ${S.invoices.length?`<div class="tbl"><table><thead><tr><th>الرقم</th><th>الفترة</th><th class="num">القيمة</th><th class="num">+ ضريبة</th><th>الحالة</th><th class="num">المستلم</th><th>تاريخ الدفع</th><th></th></tr></thead><tbody>${S.invoices.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.from||"")} ← ${esc(i.to||"")}</td><td class="num">${omr(i.amount)}</td><td class="num">${omr(i.amount*(1+st().vatRate/100))}</td><td><select data-invst="${esc(i.id)}" aria-label="الحالة">${opts(INV_ST,i.status)}</select></td><td class="num"><input type="number" step="0.001" min="0" style="width:105px" data-invpaid="${esc(i.id)}" value="${i.paidAmount||""}" aria-label="المستلم"></td><td><input type="date" data-invdate="${esc(i.id)}" value="${esc(i.paidDate||"")}" aria-label="تاريخ الدفع"></td><td>${delBtn("invoices",i.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا كشوف بعد. أول كشف بعد 15 يوماً من بدء العمل.</div>`}
+    ${S.invoices.length?`<div class="tbl"><table><thead><tr><th>الـ PA</th><th>الفترة</th><th class="num">المقدَّم</th><th class="num">المعتمد</th><th class="num">الخصومات</th><th>الفاتورة الضريبية</th><th class="num">+ ضريبة</th><th>الحالة</th><th class="num">المستلم</th><th>تاريخ الدفع</th><th></th></tr></thead><tbody>${S.invoices.map(i=>`<tr><td>${esc(i.no)}<br><button class="btn ghost sm" data-pa="${esc(i.id)}">طباعة PA</button></td><td>${esc(i.from||"")} ← ${esc(i.to||"")}</td><td class="num">${omr(i.amount)}</td><td class="num">${invCert(i)!=null?`<b>${omr(invCert(i))}</b><br><span class="muted">${esc(i.certNo||"")}</span>`:`<span class="muted">—</span>`}<br><button class="btn ghost sm" data-certopen="${esc(i.id)}">${invCert(i)!=null?"تعديل التصديق":"تسجيل التصديق"}</button></td><td class="num">${invDeds(i).length?`<span class="neg">${omr(sumA(invDeds(i)))}</span><br><span class="muted">${invDeds(i).map(d=>esc(dedName(d.type))).join("، ")}</span>`:"—"}</td><td>${i.tiNo?`<b>${esc(i.tiNo)}</b><br><span class="muted">${esc(i.tiDate||"")}</span><br><button class="btn ghost sm" data-ti="${esc(i.id)}">طباعة</button>`:invCert(i)!=null?`<button class="btn sm" data-tiissue="${esc(i.id)}">إصدار Tax Invoice</button>`:`<span class="muted">بعد التصديق</span>`}</td><td class="num">${omr(invVal(i)*(1+st().vatRate/100))}</td><td><select data-invst="${esc(i.id)}" aria-label="الحالة">${opts(INV_ST,i.status)}</select></td><td class="num"><input type="number" step="0.001" min="0" style="width:105px" data-invpaid="${esc(i.id)}" value="${i.paidAmount||""}" aria-label="المستلم"></td><td><input type="date" data-invdate="${esc(i.id)}" value="${esc(i.paidDate||"")}" aria-label="تاريخ الدفع"></td><td>${delBtn("invoices",i.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا كشوف بعد. أول كشف بعد 15 يوماً من بدء العمل.</div>`}
   </section>
+  ${vCert()}${vCertStats()}
   <div class="grid2">
   <section class="panel">
     <h2>بيانات الفاتورة والعقد</h2>
@@ -2021,38 +2091,9 @@ function buildPrint(kind, arg){
     <table><thead><tr><th>الأسبوع من</th><th class="n">الإنتاج</th><th class="n">داخل</th><th class="n">خارج</th><th class="n">الصافي</th><th class="n">الرصيد</th><th>أحداث</th></tr></thead><tbody>${m.rows.map(r=>`<tr><td>${r.w}</td><td class="n">${omr(r.prod)}</td><td class="n">${r.in?omr(r.in):""}</td><td class="n">${omr(r.out)}</td><td class="n">${omr(r.net)}</td><td class="n"><b>${omr(r.bal)}</b></td><td>${esc([...new Set(r.ev)].join(" · "))}</td></tr>`).join("")}</tbody></table>
     <p class="muted">العمالة ${omr(m.labour)} ر.ع/شهر${m.realLab?"":" (افتراضي)"} · مصاريف أخرى ${omr(m.other)} ر.ع/شهر${m.realOther?"":" (افتراضي)"} · تحريك ${omr(m.c.mobilization)} · الدفع بعد ${m.c.lag} يوماً من قطع الكشف.</p>`];
   }
-  if(kind==="invoice"){
-    const c=invCalc(invFrom,invTo); const co=st().company, cl=st().client, pj=st().project; const ref=($("#v-no")?.value||nextRef()); const dt=t.split("-").reverse().join(".");
-    const per=invFrom?`${invFrom.split("-").reverse().join(".")} – ${invTo.split("-").reverse().join(".")}`:`up to ${invTo.split("-").reverse().join(".")}`;
-    const body=`${LH_CSS}<div class="ltr inv">${letterHead(co)}${letterFoot(co)}
-    <div class="ttlrow"><div class="ttl"><small>PAYMENT APPLICATION</small>TAX INVOICE</div>
-      <table class="meta"><tbody><tr><td>Invoice No.</td><td><b>${esc(ref)}</b></td></tr><tr><td>Date</td><td>${dt}</td></tr><tr><td>Period</td><td>${per}</td></tr></tbody></table></div>
-    <div class="cols"><div><div class="lbl">Bill To</div><b>${esc(cl.name)}</b><br>${esc(cl.attn)}<br>${esc(cl.po)}, ${esc(cl.pc)}<br>${esc(cl.country)}</div>
-      <div><div class="lbl">Project</div><b>${esc(pj.title)}</b><br>Main Contractor: ${esc(pj.main)}<br>Client: ${esc(pj.employer)}</div></div>
-    <table class="kv"><tbody>
-      <tr><td>Scope of Work</td><td>${esc(pj.scope)}</td></tr>
-      <tr><td>Sub-Contract Ref.</td><td>${esc(pj.contractRef)}</td></tr>
-      <tr><td>Sub-Contract Value</td><td>OMR ${omr(st().contractValue)}</td></tr>
-      <tr><td>Subject</td><td>Invoice submission against progressive work (${per})</td></tr>
-    </tbody></table>
-    <table class="sum"><tbody><tr><td>Amount (Excl. VAT)</td><td>OMR ${omr(c.net)}</td></tr><tr><td>VAT ${st().vatRate}%</td><td>OMR ${omr(c.vat)}</td></tr><tr class="tot"><td>Total Tax Invoice Amount</td><td>OMR ${omr(c.gross)}</td></tr></tbody></table>
-    <p class="words">${words(c.gross)}</p>
-    <p>Dear Sir,</p>
-    <p>With reference to the aforementioned project, please find attached our Payment Application <b>${esc(ref)}</b> dated ${dt} against the progressive work at site, for the amount of <b>OMR ${omr(c.gross)}</b> (including VAT), for your kind review and approval.</p>
-    <p>We kindly request your prompt action to release our entitlement at the earliest to the bank account stated below.</p>
-    ${co.bank?`<table class="kv"><tbody><tr><td>Bank Details</td><td>${esc(co.bank)}</td></tr></tbody></table>`:""}
-    <p>Yours faithfully,<br><b>For ${esc(co.name)}</b></p>
-    <div class="sig"><div>Authorised Signatory</div><div class="stamp">Company Stamp</div><div>Received by (Name / Sign / Date)</div></div>
-    <div class="pb"></div>
-    ${letterHead(co)}
-    <div class="ttlrow"><div class="ttl" style="font-size:15pt"><small>${esc(ref)} · ${per}</small>WORK DETAILS</div><table class="meta"><tbody><tr><td>Sub-Contract</td><td>${esc(pj.contractRef)}</td></tr><tr><td>Contract Qty</td><td>${n0(st().qty)} m²</td></tr></tbody></table></div>
-    <table class="wd"><thead><tr><th>#</th><th>Description</th><th>Unit</th><th class="n">Contract Qty</th><th class="n">Rate</th><th class="n">Previous Qty</th><th class="n">This Period</th><th class="n">Cumulative</th><th class="n">Amount (OMR)</th></tr></thead>
-    <tbody>${c.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.a.en||l.a.name)}</td><td>m²</td><td class="n">${n0(st().qty)}</td><td class="n">${omr(l.a.rate)}</td><td class="n">${n0(l.prevQ)}</td><td class="n">${n0(l.curQ)}</td><td class="n">${n0(l.prevQ+l.curQ)}</td><td class="n">${omr(l.curQ*l.a.rate)}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="8">Total This Period (Excl. VAT)</td><td class="n">${omr(c.net)}</td></tr><tr><td colspan="8">VAT ${st().vatRate}%</td><td class="n">${omr(c.vat)}</td></tr><tr><td colspan="8">Total Including VAT</td><td class="n">${omr(c.gross)}</td></tr></tfoot></table>
-    <table class="kv"><tbody><tr><td>Cumulative value to date</td><td>OMR ${omr(c.cumVal)}</td></tr><tr><td>Previously certified</td><td>OMR ${omr(c.prevVal)}</td></tr></tbody></table>
-    <p class="words">${words(c.gross)}</p></div>`;
-    return ["Invoice "+ref, body, "ltr"];
-  }
+  if(kind==="invoice"||kind==="pa"){ const v=kind==="pa"?S.invoices.find(x=>x.id===arg):null; const from=v?v.from:invFrom, to=v?v.to:invTo;
+    return billDoc("pa",{ref:v?v.no:($("#v-no")?.value||nextRef()),date:v?(v.subDate||v.to||today()):today(),from,to,c:invCalc(from,to)}); }
+  if(kind==="ti"){ const v=S.invoices.find(x=>x.id===arg); if(!v||!v.tiNo) return null; return billDoc("ti",{v,ref:v.tiNo,date:v.tiDate||today(),from:v.from,to:v.to,c:invCalc(v.from,v.to)}); }
   return null;
 }
 async function doPrint(kind,arg){
@@ -2095,7 +2136,7 @@ document.addEventListener("submit", async ev=>{
   if(f.id==="f-mat") ok=await add("materials",{date:v("m-date"),item:v("m-item"),qty:Number(v("m-qty")),unit:v("m-unit"),dn:v("m-dn")});
   if(f.id==="f-iss") ok=await add("issues",{date:v("i-date"),text:v("i-text"),days:Number(v("i-days"))||0,status:"open"});
   if(f.id==="f-eq") ok=await add("equipment",{name:v("q-name"),code:v("q-code"),own:v("q-own"),exp:v("q-exp"),price:Number(v("q-price"))||0,buyDate:v("q-buy")||today(),life:Number(v("q-life"))||3});
-  if(f.id==="f-inv"){ const c=invCalc(invFrom,invTo); if(c.net<=0){ toast("لا توجد قيمة في هذه الفترة"); return; } ok=await add("invoices",{no:v("v-no"),from:invFrom,to:invTo,amount:+c.net.toFixed(3),status:"sub",paidAmount:0,paidDate:""}); if(ok){ invFrom=""; for(const o of S.opening.filter(o=>!o.billed)) await upd("opening/"+o.id,{billed:true}); } }
+  if(f.id==="f-inv"){ const c=invCalc(invFrom,invTo); if(c.net<=0){ toast("لا توجد قيمة في هذه الفترة"); return; } ok=await add("invoices",{no:v("v-no"),from:invFrom,to:invTo,amount:+c.net.toFixed(3),status:"sub",subDate:today(),paidAmount:0,paidDate:""}); if(ok){ invFrom=""; for(const o of S.opening.filter(o=>!o.billed)) await upd("opening/"+o.id,{billed:true}); } }
   if(f.id==="f-sub") ok=await add("subs",{name:v("s-name"),trade:v("s-trade"),phone:v("s-phone"),terms:v("s-terms"),crew:Number(v("s-crew"))?[{from:v("s-crewfrom")||food().start,n:Number(v("s-crew"))}]:[]});
   if(f.id==="f-subw") ok=await add("subWork",{subId:v("sw-sub"),date:v("sw-date"),desc:v("sw-desc"),qty:Number(v("sw-qty")),rate:Number(v("sw-rate"))});
   if(f.id==="f-subp") ok=await add("subPay",{subId:v("sp-sub"),date:v("sp-date"),amount:Number(v("sp-amt")),ref:v("sp-ref")});
