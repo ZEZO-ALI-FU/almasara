@@ -206,7 +206,7 @@ body.not-owner .own{display:none!important}
   <div class="wrap">
     <div class="hrow">
       <div><h1>مصطفى المسارة – يتي بلازا</h1><div class="sub">أسقف جبسية ودهان · عقد BFT/SUBC/33761/26 · 6,500 م²</div></div>
-      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 33</span></div>
+      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 34</span></div>
     </div>
     <nav role="tablist" id="tabs">
       <button class="mgr" role="tab" data-t="dash">الرئيسية</button>
@@ -1357,9 +1357,14 @@ function vSplit(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null; co
    ${!v&&splitMode==="custom"?`<label>من<input type="date" id="split-from" value="${esc(from)}"></label><label>إلى<input type="date" id="split-to" value="${esc(to)}" max="${today()}"></label>`:""}</div>
    <p class="muted">الفترة المعروضة: <b>${esc(from||"")} ← ${esc(to)}</b> (${esc(lbl)})</p>
    <p class="note">يحسب نصيب كل منفّذ من قيمة الفاتورة بسعر بهوان. إنتاج العامل يأتي من الحضور، وإنتاج المقاول من «المنفّذ» في سجل الإنتاج أو من أعمال المقاول المربوطة ببند.</p>${splitHtml(from,to,"",false)}</section>`; }
+document.addEventListener("change",ev=>{ const t=ev.target; if(t.id!=="sw-act"&&t.id!=="sw-sub") return; const sub=S.subs.find(x=>x.id===document.getElementById("sw-sub")?.value); const r=subStageRate(sub,document.getElementById("sw-act")?.value); if(r!=null){ const el=document.getElementById("sw-rate"); if(el){ el.value=r.toFixed(4); toast("سعر المرحلة من الاتفاق الشامل: "+r.toFixed(4)); } } },true);
+document.addEventListener("submit",async ev=>{ if(ev.target.id!=="f-pkg") return; ev.preventDefault(); ev.stopImmediatePropagation(); const id=document.getElementById("pk-sub").value, rate=Number(document.getElementById("pk-rate").value)||0, a=[...document.querySelectorAll('input[name="pk-act"]:checked')].map(x=>x.value);
+  if(!rate||!a.length){ toast("حدد السعر والمراحل"); return; } await upd("subs/"+id,{pkg:{rate,acts:a}}); toast("تم حفظ الاتفاق"); render(); },true);
 document.addEventListener("change",async ev=>{ const t=ev.target; if(!t.dataset||!t.dataset.swact||!t.value) return; ev.stopImmediatePropagation(); const w=S.subWork.find(x=>x.id===t.dataset.swact); if(!w) return; const a=actMap()[t.value];
   if(!confirm(`إضافة ${n0(w.qty)} م² من أعمال ${(S.subs.find(x=>x.id===w.subId)||{}).name||"المقاول"} إلى بند «${a.name}» في فاتورة بهوان؟\nالقيمة بسعر بهوان: ${omr(w.qty*a.rate)} ر.ع`)){ t.value=""; return; }
-  await upd("subWork/"+w.id,{act:t.value}); await add("progress",{date:w.date,location:w.desc||"",act:t.value,qty:Number(w.qty)||0,notes:"أعمال مقاول باطن",subId:w.subId,swId:w.id}); render(); },true);
+  const sub=S.subs.find(x=>x.id===w.subId), sr=subStageRate(sub,t.value); const patch={act:t.value};
+  if(sr!=null&&Math.abs(Number(w.rate)-Number(subPkg(sub).rate))<0.0005&&confirm(`سعر هذا السطر ${omr(w.rate)} هو السعر الشامل لكل المراحل.\nتعديله إلى نصيب مرحلة «${a.name}» = ${sr.toFixed(4)} ر.ع/م²؟`)) patch.rate=+sr.toFixed(4);
+  await upd("subWork/"+w.id,patch); await add("progress",{date:w.date,location:w.desc||"",act:t.value,qty:Number(w.qty)||0,notes:"أعمال مقاول باطن",subId:w.subId,swId:w.id}); render(); },true);
 document.addEventListener("change",ev=>{ const t=ev.target; if(t.id==="split-from"||t.id==="split-to"){ ev.stopImmediatePropagation(); if(t.id==="split-from") splitFrom=t.value; else splitTo=t.value; render(); } },true);
 document.addEventListener("click",ev=>{ const t=ev.target.closest("[data-split],#split-x,[data-print=split],[data-splitmode]"); if(!t) return; ev.stopImmediatePropagation();
   if(t.dataset.splitmode){ splitMode=t.dataset.splitmode; splitSel=""; if(splitMode==="custom"&&!splitFrom){ splitFrom=st().projectStart||projStart(); splitTo=today(); } render(); return; }
@@ -1859,6 +1864,9 @@ function subFoodOn(s,d){ const f=food(); if(!f.on||!f.rate||d<f.start||d>today()
 function subFoodRange(s,a,b){ const f=food(); let t=0; let d=a<f.start?f.start:a; const e=b>today()?today():b; let g=0; while(d<=e&&g++<1000){ t+=subFoodOn(s,d); d=addDays(d,1); } return t; }
 const subFood=s=>subFoodRange(s,food().start,today());
 const subFoodAll=()=>sum(S.subs,s=>subFood(s));
+/* package rate: one agreed price per m² covering several stages, split by Bahwan stage rates */
+function subPkg(sub){ const k=sub&&sub.pkg; return k&&Number(k.rate)>0&&Array.isArray(k.acts)&&k.acts.length?k:null; }
+function subStageRate(sub,act){ const k=subPkg(sub); if(!k||!k.acts.includes(act)) return null; const am=actMap(); const tot=k.acts.reduce((t,a)=>t+((am[a]||{}).rate||0),0); return tot?Number(k.rate)*((am[act]||{}).rate||0)/tot:null; }
 function subBal(id){ const s=S.subs.find(x=>x.id===id); const w=sum(S.subWork.filter(x=>x.subId===id),x=>(Number(x.qty)||0)*(Number(x.rate)||0)); const p=sum(S.subPay.filter(x=>x.subId===id),x=>x.amount); const fd=subFood(s); return {w,p,fd,b:w-p-fd}; }
 function vSubs(){
   const sn=Object.fromEntries(S.subs.map(s=>[s.id,s.name]));
@@ -1879,6 +1887,12 @@ function vSubs(){
     </form>
     ${S.subs.length?`<div class="tbl"><table><thead><tr><th>المقاول</th><th>التخصص</th><th class="num">قيمة أعماله</th><th class="num">المدفوع</th><th class="num">عماله في سكن بهوان</th><th class="num">خصم الأكل</th><th class="num">الرصيد المستحق له</th><th></th><th></th></tr></thead><tbody>${S.subs.map(s=>{const b=subBal(s.id);return `<tr><td>${esc(s.name)} <span class="ref">${esc(s.phone)}</span></td><td>${esc(s.trade)}</td><td class="num">${omr(b.w)}</td><td class="num">${omr(b.p)}</td><td class="num"><b>${subCrewOn(s,today())}</b><br><button class="btn ghost sm" data-subcrew="${esc(s.id)}">تغيير العدد</button></td><td class="num neg">${omr(b.fd)}</td><td class="num"><b class="${b.b>0?"neg":""}">${omr(b.b)}</b></td><td><button class="btn ghost sm" data-substmt="${esc(s.id)}">كشف حساب</button></td><td>${delBtn("subs",s.id)}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">لا يوجد مقاولو باطن.</div>`}
   </section>
+  ${S.subs.length?`<section class="panel"><h2>اتفاق السعر الشامل للمقاول</h2>
+    <p class="note">إذا كان سعر المقاول للمتر يشمل عدة مراحل (مثلاً 2 ريال للهيكل والألواح والمعجون معاً)، حدّده هنا. يوزّع التطبيق السعر على المراحل بنسبة أسعار بهوان، فيُحسب للمقاول نصيب كل مرحلة عند إنجازها فقط.</p>
+    <form class="entry" id="f-pkg"><label>المقاول<select id="pk-sub">${S.subs.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label><label>السعر الشامل ر.ع/م²<input type="number" id="pk-rate" step="0.001" min="0" required></label>
+      <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px">${acts().map(a=>`<label class="ag-chk"><input type="checkbox" name="pk-act" value="${a.key}"> ${esc(a.name)} (${omr(a.rate)})</label>`).join("")}</div>
+      <button class="btn" type="submit">حفظ الاتفاق</button></form>
+    ${S.subs.filter(subPkg).map(x=>{ const k=subPkg(x); return `<p><b>${esc(x.name)}</b>: ${omr(k.rate)} ر.ع/م² شامل ${k.acts.map(a=>`${esc((actMap()[a]||{}).name||a)} = <b>${omr(subStageRate(x,a))}</b>`).join(" + ")}</p>`; }).join("")}</section>`:""}
   ${vSubFood()}
   ${S.subs.length?`<div class="grid2">
   <section class="panel">
