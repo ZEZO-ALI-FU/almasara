@@ -206,7 +206,7 @@ body.not-owner .own{display:none!important}
   <div class="wrap">
     <div class="hrow">
       <div><h1>مصطفى المسارة – يتي بلازا</h1><div class="sub">أسقف جبسية ودهان · عقد BFT/SUBC/33761/26 · 6,500 م²</div></div>
-      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 34</span></div>
+      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 35</span></div>
     </div>
     <nav role="tablist" id="tabs">
       <button class="mgr" role="tab" data-t="dash">الرئيسية</button>
@@ -397,7 +397,7 @@ function insights(){
     out.push(late>0?{k:"bad",t:`التأخير المتوقع ${late} يوماً عن ${st().targetFinish}`,d:`الغرامة المحتملة ${omr(Math.min(late*st().ldPerDay,st().ldMax))} ر.ع. زيدوا العمالة أو وثّقوا أسباب التأخير من بهوان في سجل المشاكل.`}:{k:"good",t:"على المسار للانتهاء قبل الموعد المستهدف",d:`الانتهاء المتوقع ${f.finish}.`}); }
   else if(!st().targetFinish) out.push({k:"",t:"حدّد تاريخ الانتهاء المطلوب من بهوان",d:"من الإعدادات في تبويب الفواتير، حتى أحسب خطر الغرامة (240.5 ر.ع/يوم)."});
   const up=unpaidSalaries().filter(u=>u.m<month(t)); if(up.length) out.push({k:"bad",t:`رواتب أشهر سابقة غير مدفوعة: ${up.length} عامل بقيمة ${omr(sum(up,u=>u.net))} ر.ع`,d:"تأخير الرواتب مخالفة لقانون العمل ويعطي بهوان حق المحاسبة (مادة 8.12)."});
-  const unbilled = earned()-invoicedNet()-sum(S.opening.filter(o=>o.billed),valOf); if(unbilled>1000) out.push({k:"warn",t:`أعمال منجزة لم تُفوتر بقيمة ${omr(unbilled)} ر.ع`,d:"جهّز كشف القياس وقدّمه؛ كل يوم تأخير في التقديم يؤخر وصول المال."});
+  const unbilled = earned()-invoicedNet()-sum(S.opening.filter(oBilled),valOf); if(unbilled>1000) out.push({k:"warn",t:`أعمال منجزة لم تُفوتر بقيمة ${omr(unbilled)} ر.ع`,d:"جهّز كشف القياس وقدّمه؛ كل يوم تأخير في التقديم يؤخر وصول المال."});
   const down=(S.equipment||[]).filter(e=>{ const days=Object.keys(S.equipLog).sort().reverse().slice(0,4); return days.length>=4 && days.every(d=>(S.equipLog[d].st||{})[e.id]==="down"); });
   if(down.length) out.push({k:"bad",t:`معدات عاطلة أكثر من 96 ساعة: ${down.map(e=>e.name).join(" · ")}`,d:"العقد (19.3) يسمح لبهوان بجلب بديل على حسابكم. أصلحوها أو استبدلوها الآن."});
   return out;
@@ -819,7 +819,7 @@ function buildExtAudit(){
   ${months.map((m,mi)=>{ const rows=payWorkers(m+"-01").map(w=>({w,r:payRow(m,w)})).filter(x=>x.r.P||x.r.A||x.r.paid); if(!rows.length) return ""; return `${sec(mi?"ج-"+(mi+1):"ج","كشف رواتب "+m)}<table><thead><tr><th>العامل</th><th class="n">الراتب</th><th class="n">حضور</th><th class="n">غياب</th><th class="n">م²</th><th class="n">خصم إنتاجية</th><th class="n">سلف/خصومات</th><th class="n">الصافي</th><th>الحالة</th><th class="n">المدفوع</th><th>تاريخ الدفع</th></tr></thead><tbody>${rows.map(({w,r})=>`<tr><td>${esc(w.name)}</td><td class="n">${omr(w.salary)}</td><td class="n">${r.P}</td><td class="n">${r.A}</td><td class="n">${n0(r.Q)}</td><td class="n">${omr(r.prodDed)}</td><td class="n">${omr(r.ded+r.absDed)}</td><td class="n">${omr(r.net)}</td><td>${r.paid?"مدفوع":(m<month(t)?"غير مدفوع":"جارٍ")}</td><td class="n">${r.paid?omr(r.paidAmount):""}</td><td>${esc(r.paidDate||"")}</td></tr>`).join("")}</tbody><tfoot><tr><td>الإجمالي</td><td class="n">${omr(sum(rows,x=>x.w.salary))}</td><td class="n">${sum(rows,x=>x.r.P)}</td><td class="n">${sum(rows,x=>x.r.A)}</td><td class="n">${n0(sum(rows,x=>x.r.Q))}</td><td class="n">${omr(sum(rows,x=>x.r.prodDed))}</td><td class="n">${omr(sum(rows,x=>x.r.ded+x.r.absDed))}</td><td class="n">${omr(sum(rows,x=>x.r.net))}</td><td></td><td class="n">${omr(sum(rows.filter(x=>x.r.paid),x=>x.r.paidAmount))}</td><td></td></tr></tfoot></table>`; }).join("")}
   ${sec("د","ملخص الحضور الشهري")}<table><thead><tr><th>العامل</th>${months.map(m=>`<th class="n">${m} حضور</th><th class="n">غياب</th><th class="n">إجازة</th>`).join("")}</tr></thead><tbody>${activeWorkers().map(w=>`<tr><td>${esc(w.name)}</td>${months.map(m=>{ const a=monthAtt(m,w.id); return `<td class="n">${a.P}</td><td class="n">${a.A}</td><td class="n">${a.L}</td>`; }).join("")}</tr>`).join("")}</tbody></table>
   ${sec("هـ","سجل الإنتاج")}<table><thead><tr><th>التاريخ</th><th>الموقع</th><th>البند</th><th class="n">م²</th><th class="n">القيمة</th><th>المصدر</th><th>سجّله</th></tr></thead><tbody>${S.progress.filter(p=>Number(p.qty)).slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.location||"")}</td><td>${esc(actMap()[p.act]?.name||p.act)}</td><td class="n">${n0(p.qty)}</td><td class="n">${omr(valOf(p))}</td><td>${p.fromAtt?"حضور: "+esc(wn[p.wid]||""):"إدخال مباشر"}</td><td>${esc(p.by||"")}</td></tr>`).join("")||`<tr><td colspan="7">لا يوجد</td></tr>`}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="n">${n0(sum(S.progress,p=>p.qty))}</td><td class="n">${omr(sum(S.progress,valOf))}</td><td colspan="2"></td></tr></tfoot></table>
-   <h3>أعمال منفذة قبل تشغيل النظام</h3><table><thead><tr><th>الموقع</th><th>البند</th><th class="n">م²</th><th class="n">القيمة</th><th>الفوترة</th></tr></thead><tbody>${S.opening.map(o=>`<tr><td>${esc(o.location||"")}</td><td>${esc(actMap()[o.act]?.name||o.act)}</td><td class="n">${n0(o.qty)}</td><td class="n">${omr(valOf(o))}</td><td>${o.billed?"مفوتر":"غير مفوتر"}</td></tr>`).join("")||`<tr><td colspan="5">لا يوجد</td></tr>`}</tbody></table>
+   <h3>أعمال منفذة قبل تشغيل النظام</h3><table><thead><tr><th>الموقع</th><th>البند</th><th class="n">م²</th><th class="n">القيمة</th><th>الفوترة</th></tr></thead><tbody>${S.opening.map(o=>`<tr><td>${esc(o.location||"")}</td><td>${esc(actMap()[o.act]?.name||o.act)}</td><td class="n">${n0(o.qty)}</td><td class="n">${omr(valOf(o))}</td><td>${oBilled(o)?"مفوتر":"غير مفوتر"}</td></tr>`).join("")||`<tr><td colspan="5">لا يوجد</td></tr>`}</tbody></table>
   ${sec("و","خصم وجبات بهوان")}<p class="muted">${omr(food().rate)} ر.ع لكل عامل يومياً (3 وجبات) منذ ${food().start} · الأساس: ${food().basis==="present"?"العمال الحاضرون":"كل العمال على رأس العمل"}</p><table><thead><tr><th>الشهر</th><th class="n">يوم-عامل</th><th class="n">الوجبات</th><th class="n">المبلغ</th></tr></thead><tbody>${months.map(m=>{ let n=0; eachDay(m+"-01",`${m}-${String(daysIn(m)).padStart(2,"0")}`,dd=>n+=foodCount(dd)); return n?`<tr><td>${m}</td><td class="n">${n}</td><td class="n">${n*3}</td><td class="n">${omr(foodMonth(m))}</td></tr>`:""; }).join("")}</tbody><tfoot><tr><td>الإجمالي</td><td></td><td></td><td class="n">${omr(fd)}</td></tr></tfoot></table>
   ${sec("ز","السلف والخصومات")}<table><thead><tr><th>التاريخ</th><th>العامل</th><th>النوع</th><th>السبب</th><th class="n">المبلغ</th><th>سجّله</th></tr></thead><tbody>${S.deductions.slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(wn[x.wid]||"")}</td><td>${esc(x.type||"")}</td><td>${esc(x.reason||"")}</td><td class="n">${omr(x.amount)}</td><td>${esc(x.by||"")}</td></tr>`).join("")||`<tr><td colspan="6">لا يوجد</td></tr>`}</tbody></table>
   ${sec("ح","سجل الأصول – المعدات")}<table><thead><tr><th>المعدة</th><th>الرقم</th><th>الملكية</th><th class="n">سعر الشراء</th><th>تاريخ الشراء</th><th class="n">العمر (سنة)</th><th class="n">القيمة الدفترية</th><th>شهادة الفحص</th></tr></thead><tbody>${S.equipment.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.code||"")}</td><td>${esc(e.own||"")}</td><td class="n">${e.price?omr(e.price):"—"}</td><td>${esc(e.buyDate||"")}</td><td class="n">${e.life||""}</td><td class="n">${e.price&&e.own!=="مستأجرة"?omr(eqBook(e)):"—"}</td><td>${esc(e.exp||"—")}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="n">${omr(A.cost)}</td><td colspan="2"></td><td class="n">${omr(A.book)}</td><td></td></tr></tfoot></table>
@@ -1323,7 +1323,7 @@ function splitRange(){ const v=splitSel?S.invoices.find(x=>x.id===splitSel):null
   if(splitMode==="invoice") return [invFrom,invTo,"الفترة غير المفوترة"];
   return [st().projectStart||projStart(), today(), "من بداية المشروع"]; }
 function prodSplit(from,to){ const am=actMap(), wn=Object.fromEntries(S.workers.map(w=>[w.id,w.name])), sn=Object.fromEntries(S.subs.map(x=>[x.id,x.name]));
-  const P=S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to&&Number(p.qty)); const op=S.opening.filter(o=>!o.billed);
+  const P=S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to&&Number(p.qty)); const op=S.opening.filter(o=>!oBilled(o));
   const G={}; const add=(k,label,kind,p)=>{ const g=G[k]=G[k]||{label,kind,m2:0,val:0,byAct:{},days:new Set()}; const q=Number(p.qty)||0, v=valOf(p); g.m2+=q; g.val+=v; const an=(am[p.act]||{}).name||p.act; g.byAct[an]=(g.byAct[an]||0)+q; if(p.date) g.days.add(p.date); };
   P.forEach(p=>{ if(p.subId) add("s_"+p.subId,sn[p.subId]||"مقاول باطن","sub",p); else if(p.fromAtt&&p.wid) add("w_"+p.wid,wn[p.wid]||"عامل","worker",p); else add("direct","إنتاج الشركة (إدخال مباشر بدون اسم عامل)","company",p); });
   op.forEach(o=>add("open","أعمال سابقة لم تُفوتر","open",o));
@@ -1747,8 +1747,8 @@ document.addEventListener("submit",async ev=>{ if(ev.target.id!=="f-aikey") retu
 /* ---------- الأعمال السابقة ---------- */
 function vPrev(){
   const am=actMap(); const op=S.opening;
-  const by={}; acts().forEach(a=>by[a.key]={q:0,b:0}); op.forEach(o=>{ if(by[o.act]){ by[o.act].q+=Number(o.qty)||0; if(o.billed) by[o.act].b+=Number(o.qty)||0; } });
-  const val=sum(op,valOf), bval=sum(op.filter(o=>o.billed),valOf);
+  const by={}; acts().forEach(a=>by[a.key]={q:0,b:0}); op.forEach(o=>{ if(by[o.act]){ by[o.act].q+=Number(o.qty)||0; if(oBilled(o)) by[o.act].b+=Number(o.qty)||0; } });
+  const val=sum(op,valOf), bval=sum(op.filter(oBilled),valOf);
   return `
   <section class="panel">
     <h2>الأعمال المنجزة قبل بدء التطبيق</h2>
@@ -1773,7 +1773,7 @@ function vPrev(){
   </section>
   <section class="panel">
     <h3>السجل</h3>
-    ${op.length?`<div class="tbl"><table><thead><tr><th>الموقع</th><th>النشاط</th><th class="num">م²</th><th class="num">القيمة</th><th>الفوترة</th><th>ملاحظات</th><th></th></tr></thead><tbody>${op.map(o=>`<tr><td>${esc(o.location)}</td><td>${esc(am[o.act]?.name||o.act)}</td><td class="num">${n0(o.qty)}</td><td class="num">${omr(valOf(o))}</td><td><button class="pill ${o.billed?"good":"warn"}" data-obill="${esc(o.id)}">${o.billed?"فوترت سابقاً":"لم تُفوتر بعد"}</button></td><td>${esc(o.notes)}</td><td>${delBtn("opening",o.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا توجد أعمال سابقة مسجلة. ابدأ بالنموذج أعلاه، سطر لكل موقع ونشاط.</div>`}
+    ${op.length?`<div class="tbl"><table><thead><tr><th>الموقع</th><th>النشاط</th><th class="num">م²</th><th class="num">القيمة</th><th>الفوترة</th><th>ملاحظات</th><th></th></tr></thead><tbody>${op.map(o=>`<tr><td>${esc(o.location)}</td><td>${esc(am[o.act]?.name||o.act)}</td><td class="num">${n0(o.qty)}</td><td class="num">${omr(valOf(o))}</td><td><button class="pill ${oBilled(o)?"good":"warn"}" data-obill="${esc(o.id)}">${oBilled(o)?"فوترت سابقاً":"لم تُفوتر بعد"}</button></td><td>${esc(o.notes)}</td><td>${delBtn("opening",o.id)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا توجد أعمال سابقة مسجلة. ابدأ بالنموذج أعلاه، سطر لكل موقع ونشاط.</div>`}
   </section>`;
 }
 
@@ -1805,8 +1805,9 @@ function vEq(){
 }
 
 /* ---------- الفواتير ---------- */
+const oBilled=o=>!!o.billed&&(!o.billedInv||S.invoices.some(i=>i.id===o.billedInv));
 function invCalc(from,to){
-  const prev=[...S.opening.filter(o=>o.billed), ...S.progress.filter(p=>from&&p.date<from)], cur=[...S.opening.filter(o=>!o.billed), ...S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to)];
+  const prev=[...S.opening.filter(oBilled), ...S.progress.filter(p=>from&&p.date<from)], cur=[...S.opening.filter(o=>!oBilled(o)), ...S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to)];
   const dp=doneBy(prev), dc=doneBy(cur);
   const lines=acts().map(a=>({a,prevQ:dp[a.key],curQ:dc[a.key],cumQ:dp[a.key]+dc[a.key]}));
   const net=sum(lines,l=>l.curQ*l.a.rate), vat=net*st().vatRate/100;
@@ -1816,7 +1817,7 @@ function nextRef(){ const n=S.invoices.length+1; return `MAS/PA-${String(n).padS
 function vBill(){
   if(!invFrom){ const last=S.invoices.slice().sort((a,b)=>(b.to||"").localeCompare(a.to||""))[0]; invFrom = last&&last.to ? addDays(last.to,1) : (S.progress.map(p=>p.date).sort()[0]||today()); }
   const c=invCalc(invFrom,invTo); const cl=S.checklist.slice().sort((a,b)=>(a.order||0)-(b.order||0)); const done=cl.filter(x=>x.done).length;
-  const unbilled=earned()-invoicedNet()-sum(S.opening.filter(o=>o.billed),valOf);
+  const unbilled=earned()-invoicedNet()-sum(S.opening.filter(oBilled),valOf);
   return `
   <section class="kpis">
     <div class="kpi"><span class="l">قيمة الأعمال غير المفوترة حتى اليوم</span><span class="v">${omr(unbilled)}</span><span class="n">+ ضريبة ${omr(unbilled*1.05)}</span></div>
@@ -1829,7 +1830,7 @@ function vBill(){
     <div class="tbl"><table><thead><tr><th>البند</th><th class="num">ر.ع/م²</th><th class="num">سابق م²</th><th class="num">هذه الفترة م²</th><th class="num">تراكمي م²</th><th class="num">قيمة الفترة</th></tr></thead><tbody>${c.lines.map(l=>`<tr><td>${esc(l.a.name)}</td><td class="num">${omr(l.a.rate)}</td><td class="num">${n0(l.prevQ)}</td><td class="num">${n0(l.curQ)}</td><td class="num">${n0(l.cumQ)}</td><td class="num">${omr(l.curQ*l.a.rate)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="5">الإجمالي بدون ضريبة</td><td class="num">${omr(c.net)}</td></tr><tr><td colspan="5">ضريبة القيمة المضافة ${st().vatRate}%</td><td class="num">${omr(c.vat)}</td></tr><tr><td colspan="5">الإجمالي شامل الضريبة</td><td class="num">${omr(c.gross)}</td></tr></tfoot></table></div>
     <form class="entry" id="f-inv"><label>رقم الكشف<input id="v-no" value="${esc(nextRef())}" required></label><button class="btn ghost" type="button" data-print="invoice">طباعة Payment Application / PDF</button><button class="btn" type="submit">حفظ ككشف مقدّم</button></form>
-    <p class="note">الخطوات: ① اطبع الـ Payment Application وقدّمه لبهوان واحفظه ككشف مقدّم ② عند وصول شهادة بهوان اضغط «تسجيل التصديق» وأدخل الخصومات والمبلغ المعتمد ③ اضغط «إصدار Tax Invoice» فتصدر الفاتورة الضريبية بالمبلغ المعتمد فقط.${S.opening.some(o=>!o.billed)?` تشمل أعمالاً سابقة لم تُفوتر بقيمة ${omr(sum(S.opening.filter(o=>!o.billed),valOf))} ر.ع.`:""}</p>
+    <p class="note">الخطوات: ① اطبع الـ Payment Application وقدّمه لبهوان واحفظه ككشف مقدّم ② عند وصول شهادة بهوان اضغط «تسجيل التصديق» وأدخل الخصومات والمبلغ المعتمد ③ اضغط «إصدار Tax Invoice» فتصدر الفاتورة الضريبية بالمبلغ المعتمد فقط.${S.opening.some(o=>!o.billed)?` تشمل أعمالاً سابقة لم تُفوتر بقيمة ${omr(sum(S.opening.filter(o=>!oBilled(o)),valOf))} ر.ع.`:""}</p>
   </section>
   <section class="panel">
     <h2>الكشوف المقدمة والدفعات</h2>
@@ -2203,7 +2204,7 @@ document.addEventListener("submit", async ev=>{
   if(f.id==="f-mat") ok=await add("materials",{date:v("m-date"),item:v("m-item"),qty:Number(v("m-qty")),unit:v("m-unit"),dn:v("m-dn")});
   if(f.id==="f-iss") ok=await add("issues",{date:v("i-date"),text:v("i-text"),days:Number(v("i-days"))||0,status:"open"});
   if(f.id==="f-eq") ok=await add("equipment",{name:v("q-name"),code:v("q-code"),own:v("q-own"),exp:v("q-exp"),price:Number(v("q-price"))||0,buyDate:v("q-buy")||today(),life:Number(v("q-life"))||3});
-  if(f.id==="f-inv"){ const c=invCalc(invFrom,invTo); if(c.net<=0){ toast("لا توجد قيمة في هذه الفترة"); return; } ok=await add("invoices",{no:v("v-no"),from:invFrom,to:invTo,amount:+c.net.toFixed(3),status:"sub",subDate:today(),paidAmount:0,paidDate:""}); if(ok){ invFrom=""; for(const o of S.opening.filter(o=>!o.billed)) await upd("opening/"+o.id,{billed:true}); } }
+  if(f.id==="f-inv"){ const c=invCalc(invFrom,invTo); if(c.net<=0){ toast("لا توجد قيمة في هذه الفترة"); return; } ok=await add("invoices",{no:v("v-no"),from:invFrom,to:invTo,amount:+c.net.toFixed(3),status:"sub",subDate:today(),paidAmount:0,paidDate:""}); if(ok){ invFrom=""; const nv=S.invoices.find(x=>x.no===v("v-no"))||S.invoices[S.invoices.length-1]; for(const o of S.opening.filter(o=>!oBilled(o))) await upd("opening/"+o.id,{billed:true,billedInv:nv?nv.id:""}); } }
   if(f.id==="f-sub") ok=await add("subs",{name:v("s-name"),trade:v("s-trade"),phone:v("s-phone"),terms:v("s-terms"),crew:Number(v("s-crew"))?[{from:v("s-crewfrom")||food().start,n:Number(v("s-crew"))}]:[]});
   if(f.id==="f-subw"){ const d={subId:v("sw-sub"),date:v("sw-date"),desc:v("sw-desc"),qty:Number(v("sw-qty")),rate:Number(v("sw-rate")),act:v("sw-act")}; ok=await add("subWork",d); if(ok&&d.act) await add("progress",{date:d.date,location:d.desc,act:d.act,qty:d.qty,notes:"أعمال مقاول باطن",subId:d.subId}); }
   if(f.id==="f-subp") ok=await add("subPay",{subId:v("sp-sub"),date:v("sp-date"),amount:Number(v("sp-amt")),ref:v("sp-ref")});
@@ -2225,7 +2226,7 @@ document.addEventListener("click", async ev=>{
     try{ const ok=await db.doc(t.dataset.del).delete(); if(ok!==false&&isOwner()) toast("تم الحذف"); }catch(e){ toast("تعذّر الحذف"); } return; }
   if(t.dataset.budrm!=null){ await saveSettings({budget:(st().budget||[]).filter((_,i)=>i!=t.dataset.budrm)}); render(); return; }
   if(t.dataset.wtog){ const w=S.workers.find(x=>x.id===t.dataset.wtog); if(w) upd("workers/"+w.id,{active:w.active===false}); return; }
-  if(t.dataset.obill){ if(!isMgr()){ toast("للمدير فقط"); return; } const o=S.opening.find(x=>x.id===t.dataset.obill); if(o) upd("opening/"+o.id,{billed:!o.billed}); return; }
+  if(t.dataset.obill){ if(!isMgr()){ toast("للمدير فقط"); return; } const o=S.opening.find(x=>x.id===t.dataset.obill); if(o) upd("opening/"+o.id,{billed:!oBilled(o),billedInv:""}); return; }
   if(t.dataset.itog){ const i=S.issues.find(x=>x.id===t.dataset.itog); if(i) upd("issues/"+i.id,{status:i.status==="closed"?"open":"closed"}); return; }
   if(t.dataset.paytog){ const w=payWorkers(payMonth+"-01").find(x=>x.id===t.dataset.paytog); if(!w) return; const r=payRow(payMonth,w);
     await setDoc("payroll/"+payMonth+"_"+w.id, r.paid?{month:payMonth,wid:w.id,paid:false,paidDate:"",paidAmount:0}:{month:payMonth,wid:w.id,paid:true,paidDate:today(),paidAmount:+r.net.toFixed(3),by:me||null}); return; }
