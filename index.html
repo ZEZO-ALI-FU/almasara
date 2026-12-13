@@ -206,7 +206,7 @@ body.not-owner .own{display:none!important}
   <div class="wrap">
     <div class="hrow">
       <div><h1>مصطفى المسارة – يتي بلازا</h1><div class="sub">أسقف جبسية ودهان · عقد BFT/SUBC/33761/26 · 6,500 م²</div></div>
-      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 40</span></div>
+      <div class="toolbar"><span class="status" id="conn">جارٍ الاتصال…</span><button class="btn ghost sm" id="lang" type="button" lang="en">English</button><button class="btn sm" id="pwa-install" type="button" hidden>تثبيت التطبيق</button><button class="btn ghost sm" id="logout" type="button">خروج</button><span class="muted" style="font-size:11px">إصدار 41</span></div>
     </div>
     <nav role="tablist" id="tabs">
       <button class="mgr" role="tab" data-t="dash">الرئيسية</button>
@@ -1316,7 +1316,7 @@ let locsEdit=null;
 function vLocsEdit(){ if(!locsEdit) return ""; const v=S.invoices.find(x=>x.id===locsEdit); if(!v) return "";
   return `<section class="panel" style="border:2px solid var(--accent)"><div class="row"><h2>أماكن تنفيذ الأعمال – ${esc(v.no)}</h2><button class="btn ghost sm" id="lx-close" type="button">إغلاق</button></div>
   <p class="note">اكتب أماكن كل بند بالإنجليزية كما تريد أن تظهر لبهوان. تظهر في عمود Location بعد Rate في الـ Payment Application والفاتورة الضريبية لهذا الكشف.</p>
-  ${(()=>{ const c=invCalc(v.from,v.to); const lb=v.locsBy||{}; return `<div class="tbl"><table><thead><tr><th>البند</th><th class="num">هذه الفترة م²</th><th>Location</th></tr></thead><tbody>${c.lines.map(l=>`<tr><td>${esc(l.a.name)}<br><span class="ref">${esc(l.a.en||"")}</span></td><td class="num">${n0(l.curQ)}</td><td><input class="lx-in" data-k="${esc(l.a.key)}" value="${esc(lb[l.a.key]||"")}" style="direction:ltr;text-align:left;min-width:260px" placeholder="e.g. A3 – Level 5, B3 – Level 5"></td></tr>`).join("")}</tbody></table></div>`; })()}
+  ${(()=>{ const c=invCalc(v.from,v.to,v.id); const lb=v.locsBy||{}; return `<div class="tbl"><table><thead><tr><th>البند</th><th class="num">هذه الفترة م²</th><th>Location</th></tr></thead><tbody>${c.lines.map(l=>`<tr><td>${esc(l.a.name)}<br><span class="ref">${esc(l.a.en||"")}</span></td><td class="num">${n0(l.curQ)}</td><td><input class="lx-in" data-k="${esc(l.a.key)}" value="${esc(lb[l.a.key]||"")}" style="direction:ltr;text-align:left;min-width:260px" placeholder="e.g. A3 – Level 5, B3 – Level 5"></td></tr>`).join("")}</tbody></table></div>`; })()}
   <div class="toolbar"><button class="btn ghost sm" id="lx-sug" type="button">اقتراح من سجل الإنتاج (${esc(v.from||"")} ← ${esc(v.to||"")})</button><button class="btn sm" id="lx-save" type="button">حفظ</button></div></section>`; }
 document.addEventListener("click",async ev=>{ const t=ev.target.closest("[data-locs],#lx-close,#lx-sug,#lx-save,#il-sug"); if(!t) return; ev.stopImmediatePropagation();
   if(t.id==="il-sug"){ const ins=[...document.querySelectorAll("[data-ilb]")]; if(ins.some(i=>i.value.trim())&&!confirm("استبدال النص الحالي بالاقتراح؟")) return; const sg=locsSuggestBy(invFrom,invTo); ins.forEach(i=>{ i.value=sg[i.dataset.ilb]||""; invLocsBy[i.dataset.ilb]=i.value; }); saveILB(); return; }
@@ -1899,8 +1899,9 @@ function vEq(){
 
 /* ---------- الفواتير ---------- */
 const oBilled=o=>!!o.billed&&(!o.billedInv||S.invoices.some(i=>i.id===o.billedInv));
-function invCalc(from,to){
-  const prev=[...S.opening.filter(oBilled), ...S.progress.filter(p=>from&&p.date<from)], cur=[...S.opening.filter(o=>!oBilled(o)), ...S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to)];
+function invCalc(from,to,invId){
+  const own=o=>invId&&o.billedInv===invId;
+  const prev=[...S.opening.filter(o=>oBilled(o)&&!own(o)), ...S.progress.filter(p=>from&&p.date<from)], cur=[...S.opening.filter(o=>!oBilled(o)||own(o)), ...S.progress.filter(p=>(!from||p.date>=from)&&p.date<=to)];
   const dp=doneBy(prev), dc=doneBy(cur);
   const lines=acts().map(a=>({a,prevQ:dp[a.key],curQ:dc[a.key],cumQ:dp[a.key]+dc[a.key]}));
   const net=sum(lines,l=>l.curQ*l.a.rate), vat=net*st().vatRate/100;
@@ -2254,8 +2255,8 @@ function buildPrint(kind, arg){
     <p class="muted">العمالة ${omr(m.labour)} ر.ع/شهر${m.realLab?"":" (افتراضي)"} · مصاريف أخرى ${omr(m.other)} ر.ع/شهر${m.realOther?"":" (افتراضي)"} · تحريك ${omr(m.c.mobilization)} · الدفع بعد ${m.c.lag} يوماً من قطع الكشف.</p>`];
   }
   if(kind==="invoice"||kind==="pa"){ const v=kind==="pa"?S.invoices.find(x=>x.id===arg):null; const from=v?v.from:invFrom, to=v?v.to:invTo;
-    return billDoc("pa",{ref:v?v.no:($("#v-no")?.value||nextRef()),date:v?(v.subDate||v.to||today()):today(),from,to,c:invCalc(from,to),locs:v?v.locs:"",locsBy:v?v.locsBy:invLocsBy}); }
-  if(kind==="ti"){ const v=S.invoices.find(x=>x.id===arg); if(!v||!v.tiNo) return null; return billDoc("ti",{v,ref:v.tiNo,date:v.tiDate||today(),from:v.from,to:v.to,c:invCalc(v.from,v.to),locs:v.locs,locsBy:v.locsBy}); }
+    return billDoc("pa",{ref:v?v.no:($("#v-no")?.value||nextRef()),date:v?(v.subDate||v.to||today()):today(),from,to,c:invCalc(from,to,v?v.id:""),locs:v?v.locs:"",locsBy:v?v.locsBy:invLocsBy}); }
+  if(kind==="ti"){ const v=S.invoices.find(x=>x.id===arg); if(!v||!v.tiNo) return null; return billDoc("ti",{v,ref:v.tiNo,date:v.tiDate||today(),from:v.from,to:v.to,c:invCalc(v.from,v.to,v.id),locs:v.locs,locsBy:v.locsBy}); }
   return null;
 }
 async function doPrint(kind,arg){
